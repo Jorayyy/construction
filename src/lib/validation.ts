@@ -1,0 +1,175 @@
+import { z } from "zod";
+
+export function normalizePhone(raw: string): string {
+  let digits = raw.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("63")) digits = `0${digits.slice(2)}`;
+  else if (digits.length === 10 && digits.startsWith("9")) digits = `0${digits}`;
+  return digits;
+}
+
+const phoneField = z
+  .string()
+  .trim()
+  .transform(normalizePhone)
+  .refine((v) => /^09\d{9}$/.test(v), "Enter a PH mobile number like 09171234567.");
+
+const pinField = z.string().trim().regex(/^\d{6}$/, "PIN must be exactly 6 digits.");
+
+const dateField = (label: string) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), `${label} must be a valid date (YYYY-MM-DD).`);
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Keep this under ${max} characters.`)
+    .transform((v) => (v === "" ? null : v));
+
+function numberField(label: string, opts: { min?: number; max?: number; integer?: boolean } = {}) {
+  return z
+    .string()
+    .trim()
+    .min(1, `${label} is required.`)
+    .refine((v) => /^-?\d+(\.\d+)?$/.test(v), `${label} must be a number.`)
+    .transform((v) => Number(v))
+    .refine((v) => Number.isFinite(v), `${label} must be a number.`)
+    .refine((v) => opts.integer !== true || Number.isInteger(v), `${label} must be a whole number.`)
+    .refine((v) => opts.min === undefined || v >= opts.min, `${label} must be at least ${opts.min}.`)
+    .refine((v) => opts.max === undefined || v <= opts.max, `${label} must be at most ${opts.max}.`);
+}
+
+const codeField = (label: string) =>
+  z
+    .string()
+    .trim()
+    .min(2, `${label} needs at least 2 characters.`)
+    .max(20, `${label} can be at most 20 characters.`)
+    .transform((v) => v.toUpperCase())
+    .refine((v) => /^[A-Z0-9][A-Z0-9-]*$/.test(v), `${label} can use letters, numbers, and dashes only.`);
+
+const nameField = (label: string) =>
+  z.string().trim().min(2, `${label} needs at least 2 characters.`).max(120, `${label} is too long.`);
+
+export const staffLoginSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.")),
+  password: z.string().min(1, "Password is required.").max(200),
+});
+
+export const workerLoginSchema = z.object({
+  phone: phoneField,
+  pin: pinField,
+});
+
+export const workerCreateSchema = z.object({
+  fullName: nameField("Full name"),
+  phone: phoneField,
+  pin: pinField,
+  workerCode: codeField("Worker code"),
+  trade: optionalText(100),
+  dateHired: z.union([dateField("Date hired"), z.literal("")]).transform((v) => (v === "" ? null : v)),
+});
+
+export const workerUpdateSchema = z.object({
+  workerId: z.uuid("Invalid worker."),
+  fullName: nameField("Full name"),
+  phone: phoneField,
+  workerCode: codeField("Worker code"),
+  trade: optionalText(100),
+  dateHired: z.union([dateField("Date hired"), z.literal("")]).transform((v) => (v === "" ? null : v)),
+  address: optionalText(200),
+  emergencyContactName: optionalText(120),
+  emergencyContactPhone: z
+    .string()
+    .trim()
+    .max(30)
+    .transform((v) => (v === "" ? null : v)),
+});
+
+export const workerPinSchema = z.object({
+  workerId: z.uuid("Invalid worker."),
+  pin: pinField,
+});
+
+export const workerStatusSchema = z.object({
+  workerId: z.uuid("Invalid worker."),
+  status: z.enum(["active", "inactive"]),
+});
+
+export const projectCreateSchema = z.object({
+  code: codeField("Project code"),
+  name: nameField("Project name"),
+  client: optionalText(120),
+  locationText: optionalText(200),
+  latitude: numberField("Latitude", { min: -90, max: 90 }),
+  longitude: numberField("Longitude", { min: -180, max: 180 }),
+  geofenceRadiusM: numberField("Geofence radius", { min: 25, max: 5000, integer: true }),
+});
+
+export const projectUpdateSchema = projectCreateSchema.and(z.object({ projectId: z.uuid("Invalid project.") }));
+
+export const projectStatusSchema = z.object({
+  projectId: z.uuid("Invalid project."),
+  status: z.enum(["active", "archived"]),
+});
+
+export const assignmentCreateSchema = z.object({
+  projectId: z.uuid("Invalid project."),
+  workerId: z.uuid("Pick a worker."),
+  dailyRate: numberField("Daily rate", { min: 0, max: 100000 }),
+  startDate: dateField("Start date"),
+});
+
+export const assignmentEndSchema = z.object({
+  assignmentId: z.uuid("Invalid assignment."),
+  endDate: dateField("End date"),
+});
+
+export const payComponentCreateSchema = z.object({
+  projectId: z.uuid("Invalid project."),
+  name: z.string().trim().min(2, "Name needs at least 2 characters.").max(60, "Name is too long."),
+  kind: z.enum(["earning", "deduction"]),
+  calcMethod: z.enum(["fixed_per_cutoff", "per_day", "per_hour", "percent_of_basic", "manual"]),
+  amount: numberField("Amount", { min: 0, max: 1000000 }),
+});
+
+export const payComponentToggleSchema = z.object({
+  componentId: z.uuid("Invalid line item."),
+  isActive: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
+
+export const staffCreateSchema = z.object({
+  fullName: nameField("Full name"),
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.")),
+  password: z.string().min(10, "Password needs at least 10 characters.").max(200),
+  role: z.enum(["owner", "engineer", "timekeeper"]),
+});
+
+export const staffPasswordSchema = z.object({
+  userId: z.uuid("Invalid user."),
+  password: z.string().min(10, "Password needs at least 10 characters.").max(200),
+});
+
+export const staffStatusSchema = z.object({
+  userId: z.uuid("Invalid user."),
+  isActive: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
+
+export const idSchema = z.uuid();
+
+export const CALC_METHOD_LABELS: Record<string, string> = {
+  fixed_per_cutoff: "Fixed per cut-off",
+  per_day: "Per day worked",
+  per_hour: "Per hour worked",
+  percent_of_basic: "Percent of basic pay",
+  manual: "Manual entry",
+};
+
+export const ROLE_LABELS: Record<string, string> = {
+  owner: "Owner",
+  engineer: "Engineer / Supervisor",
+  timekeeper: "Timekeeper",
+  worker: "Worker",
+};

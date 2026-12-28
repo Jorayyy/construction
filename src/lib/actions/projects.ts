@@ -1,0 +1,320 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action";
+import { appendAudit } from "@/lib/audit";
+import { ActionError, authorize } from "@/lib/auth/session";
+import { db } from "@/lib/db";
+import { payComponents, projectAssignments, projects, users, workers } from "@/lib/db/schema";
+import {
+  assignmentCreateSchema,
+  assignmentEndSchema,
+  payComponentCreateSchema,
+  payComponentToggleSchema,
+  projectCreateSchema,
+  projectStatusSchema,
+  projectUpdateSchema,
+} from "@/lib/validation";
+
+function revalidateProject(projectId: string) {
+  revalidatePath("/app/projects");
+  revalidatePath(`/app/projects/${projectId}`);
+  revalidatePath("/app");
+}
+
+export async function createProject(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("projects.write");
+    const input = parseInput(projectCreateSchema, formToObject(formData));
+
+    const projectId = await db.transaction(async (tx) => {
+      const [project] = await tx
+        .insert(projects)
+        .values({
+          code: input.code,
+          name: input.name,
+          client: input.client,
+          locationText: input.locationText,
+          latitude: input.latitude,
+          longitude: input.longitude,
+          geofenceRadiusM: input.geofenceRadiusM,
+          createdBy: actor.id,
+        })
+        .returning({ id: projects.id });
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "project.create",
+        entityType: "project",
+        entityId: project.id,
+        detail: {
+          code: input.code,
+          name: input.name,
+          latitude: input.latitude,
+          longitude: input.longitude,
+          geofenceRadiusM: input.geofenceRadiusM,
+        },
+      });
+      return project.id;
+    });
+
+    revalidateProject(projectId);
+    return { ok: true, message: `Project ${input.code} created.` };
+  });
+}
+
+export async function updateProject(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("projects.write");
+    const input = parseInput(projectUpdateSchema, formToObject(formData));
+
+    await db.transaction(async (tx) => {
+      const [current] = await tx.select().from(projects).where(eq(projects.id, input.projectId)).limit(1);
+      if (!current) throw new ActionError("Project not found.");
+
+      const next = {
+        code: input.code,
+        name: input.name,
+        client: input.client,
+        locationText: input.locationText,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        geofenceRadiusM: input.geofenceRadiusM,
+      };
+      const changes: Record<string, { from: unknown; to: unknown }> = {};
+      for (const key of Object.keys(next) as (keyof typeof next)[]) {
+        if (current[key] !== next[key]) changes[key] = { from: current[key], to: next[key] };
+      }
+      if (Object.keys(changes).length === 0) return;
+
+      await tx
+        .update(projects)
+        .set({ ...next, updatedAt: new Date() })
+        .where(eq(projects.id, input.projectId));
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: changes.latitude || changes.longitude || changes.geofenceRadiusM
+          ? "project.geofence_update"
+          : "project.update",
+        entityType: "project",
+        entityId: input.projectId,
+        detail: { changes },
+      });
+    });
+
+    revalidateProject(input.projectId);
+    return { ok: true, message: "Project updated." };
+  });
+}
+
+export async function setProjectStatus(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("projects.write");
+    const input = parseInput(projectStatusSchema, formToObject(formData));
+
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ id: projects.id, status: projects.status })
+        .from(projects)
+        .where(eq(projects.id, input.projectId))
+        .limit(1);
+      if (!current) throw new ActionError("Project not found.");
+      if (current.status === input.status) return;
+      await tx
+        .update(projects)
+        .set({ status: input.status, updatedAt: new Date() })
+        .where(eq(projects.id, input.projectId));
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: input.status === "active" ? "project.activate" : "project.archive",
+        entityType: "project",
+        entityId: input.projectId,
+        detail: { from: current.status, to: input.status },
+      });
+    });
+
+    revalidateProject(input.projectId);
+    return { ok: true, message: input.status === "active" ? "Project reactivated." : "Project archived." };
+  });
+}
+
+export async function createAssignment(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("assignments.write");
+    const input = parseInput(assignmentCreateSchema, formToObject(formData));
+
+    await db.transaction(async (tx) => {
+      const [project] = await tx
+        .select({ id: projects.id, status: projects.status })
+        .from(projects)
+        .where(eq(projects.id, input.projectId))
+        .limit(1);
+      if (!project) throw new ActionError("Project not found.");
+      if (project.status !== "active") throw new ActionError("Archived projects cannot take new assignments.");
+
+      const [worker] = await tx
+        .select({ id: workers.userId, status: workers.status })
+        .from(workers)
+        .innerJoin(users, eq(users.id, workers.userId))
+        .where(eq(workers.userId, input.workerId))
+        .limit(1);
+      if (!worker) throw new ActionError("Worker not found.");
+      if (worker.status !== "active") throw new ActionError("Inactive workers cannot be assigned.");
+
+      const [assignment] = await tx
+        .insert(projectAssignments)
+        .values({
+          projectId: input.projectId,
+          workerId: input.workerId,
+          dailyRate: input.dailyRate.toFixed(2),
+          startDate: input.startDate,
+          createdBy: actor.id,
+        })
+        .returning({ id: projectAssignments.id });
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "assignment.create",
+        entityType: "project_assignment",
+        entityId: assignment.id,
+        detail: {
+          projectId: input.projectId,
+          workerId: input.workerId,
+          dailyRate: input.dailyRate.toFixed(2),
+          startDate: input.startDate,
+        },
+      });
+    });
+
+    revalidateProject(input.projectId);
+    revalidatePath(`/app/workers/${input.workerId}`);
+    return { ok: true, message: "Worker assigned to project." };
+  });
+}
+
+export async function endAssignment(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("assignments.write");
+    const input = parseInput(assignmentEndSchema, formToObject(formData));
+
+    let projectId = "";
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select()
+        .from(projectAssignments)
+        .where(eq(projectAssignments.id, input.assignmentId))
+        .limit(1);
+      if (!current) throw new ActionError("Assignment not found.");
+      if (current.endDate) throw new ActionError("This assignment is already ended.");
+      if (input.endDate < current.startDate) {
+        throw new ActionError("End date cannot be before the start date.");
+      }
+      projectId = current.projectId;
+      await tx
+        .update(projectAssignments)
+        .set({ endDate: input.endDate, updatedAt: new Date() })
+        .where(eq(projectAssignments.id, input.assignmentId));
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "assignment.end",
+        entityType: "project_assignment",
+        entityId: input.assignmentId,
+        detail: {
+          projectId: current.projectId,
+          workerId: current.workerId,
+          startDate: current.startDate,
+          endDate: input.endDate,
+        },
+      });
+    });
+
+    revalidateProject(projectId);
+    revalidatePath("/app/workers");
+    return { ok: true, message: "Assignment ended." };
+  });
+}
+
+export async function createPayComponent(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("pay_components.write");
+    const input = parseInput(payComponentCreateSchema, formToObject(formData));
+    if (input.calcMethod === "percent_of_basic" && input.amount > 100) {
+      throw new ActionError("Percent of basic pay cannot be more than 100.");
+    }
+
+    await db.transaction(async (tx) => {
+      const [project] = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(eq(projects.id, input.projectId))
+        .limit(1);
+      if (!project) throw new ActionError("Project not found.");
+      const [component] = await tx
+        .insert(payComponents)
+        .values({
+          projectId: input.projectId,
+          name: input.name,
+          kind: input.kind,
+          calcMethod: input.calcMethod,
+          amount: input.amount.toFixed(4),
+          createdBy: actor.id,
+        })
+        .returning({ id: payComponents.id });
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "pay_component.create",
+        entityType: "pay_component",
+        entityId: component.id,
+        detail: {
+          projectId: input.projectId,
+          name: input.name,
+          kind: input.kind,
+          calcMethod: input.calcMethod,
+          amount: input.amount.toFixed(4),
+        },
+      });
+    });
+
+    revalidateProject(input.projectId);
+    return { ok: true, message: `Line item "${input.name}" added.` };
+  });
+}
+
+export async function setPayComponentActive(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("pay_components.write");
+    const input = parseInput(payComponentToggleSchema, formToObject(formData));
+
+    let projectId = "";
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ id: payComponents.id, projectId: payComponents.projectId, name: payComponents.name, isActive: payComponents.isActive })
+        .from(payComponents)
+        .where(eq(payComponents.id, input.componentId))
+        .limit(1);
+      if (!current) throw new ActionError("Line item not found.");
+      if (current.isActive === input.isActive) return;
+      projectId = current.projectId;
+      await tx
+        .update(payComponents)
+        .set({ isActive: input.isActive, updatedAt: new Date() })
+        .where(eq(payComponents.id, input.componentId));
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: input.isActive ? "pay_component.activate" : "pay_component.deactivate",
+        entityType: "pay_component",
+        entityId: input.componentId,
+        detail: { projectId: current.projectId, name: current.name, isActive: input.isActive },
+      });
+    });
+
+    if (projectId) revalidateProject(projectId);
+    return { ok: true, message: input.isActive ? "Line item reactivated." : "Line item deactivated." };
+  });
+}

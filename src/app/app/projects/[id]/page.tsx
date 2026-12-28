@@ -1,0 +1,495 @@
+import type { Metadata } from "next";
+import { asc, desc, eq } from "drizzle-orm";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ActionForm } from "@/components/action-form";
+import {
+  createAssignment,
+  createPayComponent,
+  endAssignment,
+  setPayComponentActive,
+  setProjectStatus,
+  updateProject,
+} from "@/lib/actions/projects";
+import { requirePageUser } from "@/lib/auth/session";
+import { db } from "@/lib/db";
+import { payComponents, projectAssignments, projects, users, workers } from "@/lib/db/schema";
+import { formatDate, peso, todayManila } from "@/lib/format";
+import { can } from "@/lib/rbac";
+import { CALC_METHOD_LABELS } from "@/lib/validation";
+
+export const instant = false;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  if (!UUID_RE.test(id)) return { title: "Project" };
+  const [row] = await db.select({ name: projects.name }).from(projects).where(eq(projects.id, id)).limit(1);
+  return { title: row?.name ?? "Project" };
+}
+
+function formatComponentAmount(amount: string, calcMethod: string): string {
+  const n = Number(amount);
+  if (calcMethod === "percent_of_basic") {
+    return `${Number.isInteger(n) ? n : n.toFixed(2)}% of basic pay`;
+  }
+  const money = peso(n);
+  switch (calcMethod) {
+    case "per_day":
+      return `${money} / day`;
+    case "per_hour":
+      return `${money} / hour`;
+    case "fixed_per_cutoff":
+      return `${money} / cut-off`;
+    default:
+      return `${money} (manual)`;
+  }
+}
+
+export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePageUser("projects.read");
+  const { id } = await params;
+  if (!UUID_RE.test(id)) notFound();
+  const canWrite = can(user.role, "projects.write");
+
+  const [project] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
+  if (!project) notFound();
+
+  const [assignments, components, allActiveWorkers] = await Promise.all([
+    db
+      .select({
+        id: projectAssignments.id,
+        workerId: projectAssignments.workerId,
+        workerName: users.fullName,
+        workerCode: workers.workerCode,
+        dailyRate: projectAssignments.dailyRate,
+        startDate: projectAssignments.startDate,
+        endDate: projectAssignments.endDate,
+      })
+      .from(projectAssignments)
+      .innerJoin(users, eq(users.id, projectAssignments.workerId))
+      .innerJoin(workers, eq(workers.userId, projectAssignments.workerId))
+      .where(eq(projectAssignments.projectId, id))
+      .orderBy(asc(workers.workerCode), desc(projectAssignments.startDate)),
+    db
+      .select()
+      .from(payComponents)
+      .where(eq(payComponents.projectId, id))
+      .orderBy(desc(payComponents.isActive), asc(payComponents.name)),
+    db
+      .select({
+        id: users.id,
+        fullName: users.fullName,
+        workerCode: workers.workerCode,
+      })
+      .from(workers)
+      .innerJoin(users, eq(users.id, workers.userId))
+      .where(eq(workers.status, "active"))
+      .orderBy(asc(workers.workerCode)),
+  ]);
+
+  const today = todayManila();
+  const openAssignments = assignments.filter((a) => !a.endDate);
+  const endedAssignments = assignments.filter((a) => a.endDate);
+  const openWorkerIds = new Set(openAssignments.map((a) => a.workerId));
+  const eligibleWorkers = allActiveWorkers.filter((w) => !openWorkerIds.has(w.id));
+  const projectActive = project.status === "active";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <Link href="/app/projects" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
+          Back to projects
+        </Link>
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-3xl font-semibold">{project.name}</h1>
+          <span className="status-chip" data-tone={projectActive ? "ok" : "warn"}>
+            {project.status}
+          </span>
+        </div>
+        <p className="mt-1 font-mono text-sm text-ink-soft">
+          {project.code} · {project.latitude.toFixed(5)}, {project.longitude.toFixed(5)} · fence {project.geofenceRadiusM} m
+        </p>
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section aria-labelledby="project-info-heading" className="panel p-5">
+          <h2 id="project-info-heading" className="font-display text-xl font-semibold">
+            Site details and geofence
+          </h2>
+          <p className="mt-1 mb-4 text-sm text-ink-soft">
+            Moving the pin or changing the radius is recorded in the ledger with the old values.
+          </p>
+
+          {canWrite ? (
+            <>
+              <ActionForm action={updateProject} submitLabel="Save project" pendingLabel="Saving..." className="flex flex-col gap-4">
+                <input type="hidden" name="projectId" value={project.id} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="p-code" className="field-label">
+                      Project code
+                    </label>
+                    <input id="p-code" name="code" defaultValue={project.code} required className="field-input" />
+                  </div>
+                  <div>
+                    <label htmlFor="p-name" className="field-label">
+                      Project name
+                    </label>
+                    <input id="p-name" name="name" defaultValue={project.name} required className="field-input" />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="p-client" className="field-label">
+                    Client <span className="font-normal">(optional)</span>
+                  </label>
+                  <input id="p-client" name="client" defaultValue={project.client ?? ""} className="field-input" />
+                </div>
+                <div>
+                  <label htmlFor="p-location" className="field-label">
+                    Site address or landmark <span className="font-normal">(optional)</span>
+                  </label>
+                  <input id="p-location" name="locationText" defaultValue={project.locationText ?? ""} className="field-input" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="p-lat" className="field-label">
+                      Latitude
+                    </label>
+                    <input
+                      id="p-lat"
+                      name="latitude"
+                      inputMode="decimal"
+                      defaultValue={String(project.latitude)}
+                      required
+                      className="field-input font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="p-lng" className="field-label">
+                      Longitude
+                    </label>
+                    <input
+                      id="p-lng"
+                      name="longitude"
+                      inputMode="decimal"
+                      defaultValue={String(project.longitude)}
+                      required
+                      className="field-input font-mono"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="p-radius" className="field-label">
+                    Geofence radius (meters)
+                  </label>
+                  <input
+                    id="p-radius"
+                    name="geofenceRadiusM"
+                    inputMode="numeric"
+                    defaultValue={String(project.geofenceRadiusM)}
+                    required
+                    className="field-input font-mono"
+                  />
+                  <span className="field-help">Accept 25 to 5000 meters. Punches outside this radius are rejected.</span>
+                </div>
+              </ActionForm>
+
+              <div className="mt-6 border-t border-line pt-4">
+                <ActionForm
+                  action={setProjectStatus}
+                  submitLabel={projectActive ? "Archive project" : "Reactivate project"}
+                  pendingLabel="Updating..."
+                  confirmText={
+                    projectActive
+                      ? "Archive this project? Existing records stay intact, but no new assignments can be added."
+                      : undefined
+                  }
+                  submitClassName={projectActive ? "btn btn-danger" : "btn btn-ink"}
+                >
+                  <input type="hidden" name="projectId" value={project.id} />
+                  <input type="hidden" name="status" value={projectActive ? "archived" : "active"} />
+                </ActionForm>
+              </div>
+            </>
+          ) : (
+            <dl className="grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-2">
+              <div>
+                <dt className="font-mono text-xs text-ink-soft">CLIENT</dt>
+                <dd>{project.client || "Not set"}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-xs text-ink-soft">SITE</dt>
+                <dd>{project.locationText || "Not set"}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-xs text-ink-soft">PIN</dt>
+                <dd className="font-mono">
+                  {project.latitude.toFixed(5)}, {project.longitude.toFixed(5)}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-mono text-xs text-ink-soft">RADIUS</dt>
+                <dd className="font-mono">{project.geofenceRadiusM} m</dd>
+              </div>
+              <p className="text-sm text-ink-soft sm:col-span-2">Only an owner or engineer can edit project details.</p>
+            </dl>
+          )}
+        </section>
+
+        <div className="flex flex-col gap-6">
+          <section aria-labelledby="assignments-heading" className="panel">
+            <div className="border-b border-line px-4 py-3">
+              <h2 id="assignments-heading" className="font-display text-xl font-semibold">
+                Assigned workers
+              </h2>
+              <p className="font-mono text-xs text-ink-soft">
+                {openAssignments.length} open / {assignments.length} total
+              </p>
+            </div>
+
+            {openAssignments.length === 0 ? (
+              <p className="px-4 py-4 text-[15px] text-ink-soft">
+                No worker is assigned yet.{" "}
+                {canWrite ? "Use the form below to assign the first crew member." : "An owner or engineer assigns workers."}
+              </p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {openAssignments.map((a) => (
+                  <li key={a.id} className="flex flex-col gap-3 px-4 py-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div>
+                        <Link href={`/app/workers/${a.workerId}`} className="font-semibold text-accent-dark underline">
+                          {a.workerName}
+                        </Link>
+                        <span className="ml-2 font-mono text-xs text-ink-soft">{a.workerCode}</span>
+                      </div>
+                      <p className="font-mono text-sm">{peso(a.dailyRate)} / day</p>
+                    </div>
+                    <p className="font-mono text-xs text-ink-soft">Since {formatDate(a.startDate)}</p>
+                    {canWrite ? (
+                      <ActionForm
+                        action={endAssignment}
+                        submitLabel="End assignment"
+                        pendingLabel="Ending..."
+                        confirmText="End this assignment? The worker stays in the records with the end date you set."
+                        submitClassName="btn"
+                        className="flex flex-wrap items-end gap-3"
+                      >
+                        <input type="hidden" name="assignmentId" value={a.id} />
+                        <div>
+                          <label htmlFor={`end-${a.id}`} className="field-label">
+                            Last day
+                          </label>
+                          <input
+                            id={`end-${a.id}`}
+                            name="endDate"
+                            type="date"
+                            defaultValue={today}
+                            min={a.startDate}
+                            required
+                            className="field-input w-auto"
+                          />
+                        </div>
+                      </ActionForm>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {canWrite ? (
+              <div className="border-t border-line px-4 py-4">
+                <h3 className="font-display text-lg font-semibold">Assign a worker</h3>
+                {!projectActive ? (
+                  <p className="mt-1 text-sm text-ink-soft">Reactivate the project before adding assignments.</p>
+                ) : eligibleWorkers.length === 0 ? (
+                  <p className="mt-1 text-sm text-ink-soft">
+                    No active worker is available.{" "}
+                    <Link href="/app/workers" className="font-semibold text-accent-dark underline">
+                      Add or reactivate a worker
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <ActionForm action={createAssignment} submitLabel="Assign worker" pendingLabel="Assigning..." className="mt-2 flex flex-col gap-3">
+                    <input type="hidden" name="projectId" value={project.id} />
+                    <div>
+                      <label htmlFor="assign-worker" className="field-label">
+                        Worker
+                      </label>
+                      <select id="assign-worker" name="workerId" required className="field-input" defaultValue="">
+                        <option value="" disabled>
+                          Pick a worker
+                        </option>
+                        {eligibleWorkers.map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.workerCode} · {w.fullName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="assign-rate" className="field-label">
+                          Daily rate (PHP)
+                        </label>
+                        <input
+                          id="assign-rate"
+                          name="dailyRate"
+                          inputMode="decimal"
+                          required
+                          className="field-input font-mono"
+                          placeholder="645.00"
+                          autoComplete="off"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="assign-start" className="field-label">
+                          Start date
+                        </label>
+                        <input id="assign-start" name="startDate" type="date" defaultValue={today} required className="field-input" />
+                      </div>
+                    </div>
+                  </ActionForm>
+                )}
+              </div>
+            ) : null}
+
+            {endedAssignments.length > 0 ? (
+              <div className="border-t border-line px-4 py-3">
+                <h3 className="font-display text-lg font-semibold">Ended assignments</h3>
+                <ul className="mt-2 divide-y divide-line text-sm">
+                  {endedAssignments.map((a) => (
+                    <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                      <span>
+                        <Link href={`/app/workers/${a.workerId}`} className="font-semibold text-accent-dark underline">
+                          {a.workerName}
+                        </Link>{" "}
+                        <span className="font-mono text-xs text-ink-soft">{a.workerCode}</span>
+                      </span>
+                      <span className="font-mono text-xs text-ink-soft">
+                        {formatDate(a.startDate)} to {a.endDate ? formatDate(a.endDate) : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+
+          <section aria-labelledby="components-heading" className="panel">
+            <div className="border-b border-line px-4 py-3">
+              <h2 id="components-heading" className="font-display text-xl font-semibold">
+                Payroll line items
+              </h2>
+              <p className="text-sm text-ink-soft">
+                Rates and rules this project uses when payroll is computed.
+              </p>
+            </div>
+
+            {components.length === 0 ? (
+              <p className="px-4 py-4 text-[15px] text-ink-soft">
+                No line items yet. Add allowances, overtime rules, or deductions the engineer sets for this site.
+              </p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {components.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{c.name}</span>
+                        <span className="font-mono text-xs text-ink-soft">
+                          {c.kind} · {CALC_METHOD_LABELS[c.calcMethod]}
+                        </span>
+                        <span className="status-chip" data-tone={c.isActive ? "ok" : "muted"}>
+                          {c.isActive ? "active" : "inactive"}
+                        </span>
+                      </p>
+                      <p className="font-mono text-sm">{formatComponentAmount(c.amount, c.calcMethod)}</p>
+                    </div>
+                    {canWrite ? (
+                      <ActionForm
+                        action={setPayComponentActive}
+                        submitLabel={c.isActive ? "Deactivate" : "Reactivate"}
+                        pendingLabel="Updating..."
+                        submitClassName="btn"
+                      >
+                        <input type="hidden" name="componentId" value={c.id} />
+                        <input type="hidden" name="isActive" value={c.isActive ? "false" : "true"} />
+                      </ActionForm>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {can(user.role, "pay_components.write") ? (
+              <div className="border-t border-line px-4 py-4">
+                <h3 className="font-display text-lg font-semibold">Add line item</h3>
+                <ActionForm action={createPayComponent} submitLabel="Add line item" pendingLabel="Adding..." className="mt-2 flex flex-col gap-3">
+                  <input type="hidden" name="projectId" value={project.id} />
+                  <div>
+                    <label htmlFor="pc-name" className="field-label">
+                      Name
+                    </label>
+                    <input
+                      id="pc-name"
+                      name="name"
+                      required
+                      className="field-input"
+                      placeholder="Meal allowance, overtime, uniform"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="pc-kind" className="field-label">
+                        Type
+                      </label>
+                      <select id="pc-kind" name="kind" required className="field-input" defaultValue="earning">
+                        <option value="earning">Earning (adds to pay)</option>
+                        <option value="deduction">Deduction (takes from pay)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="pc-calc" className="field-label">
+                        How it is computed
+                      </label>
+                      <select id="pc-calc" name="calcMethod" required className="field-input" defaultValue="fixed_per_cutoff">
+                        {Object.entries(CALC_METHOD_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="pc-amount" className="field-label">
+                      Amount (PHP, or percent for percent-of-basic)
+                    </label>
+                    <input
+                      id="pc-amount"
+                      name="amount"
+                      inputMode="decimal"
+                      required
+                      className="field-input font-mono"
+                      placeholder="150.00"
+                      autoComplete="off"
+                    />
+                    <span className="field-help">
+                      Fixed per cut-off adds once each payroll cut-off. Per day and per hour multiply by time worked.
+                      Percent of basic pay multiplies basic pay (max 100). Manual is entered during payroll.
+                    </span>
+                  </div>
+                </ActionForm>
+              </div>
+            ) : null}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,310 @@
+import type { Metadata } from "next";
+import { asc, desc, eq } from "drizzle-orm";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ActionForm } from "@/components/action-form";
+import { resetWorkerPin, setWorkerStatus, updateWorker } from "@/lib/actions/workers";
+import { requirePageUser } from "@/lib/auth/session";
+import { db } from "@/lib/db";
+import { projectAssignments, projects, users, workers } from "@/lib/db/schema";
+import { formatDate, peso } from "@/lib/format";
+import { can } from "@/lib/rbac";
+
+export const instant = false;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  if (!UUID_RE.test(id)) return { title: "Worker" };
+  const [row] = await db
+    .select({ fullName: users.fullName })
+    .from(workers)
+    .innerJoin(users, eq(users.id, workers.userId))
+    .where(eq(workers.userId, id))
+    .limit(1);
+  return { title: row?.fullName ?? "Worker" };
+}
+
+export default async function WorkerDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePageUser("workers.read");
+  const { id } = await params;
+  if (!UUID_RE.test(id)) notFound();
+  const canWrite = can(user.role, "workers.write");
+
+  const [worker] = await db
+    .select({
+      id: users.id,
+      fullName: users.fullName,
+      phone: users.phone,
+      role: users.role,
+      isActive: users.isActive,
+      workerCode: workers.workerCode,
+      trade: workers.trade,
+      dateHired: workers.dateHired,
+      address: workers.address,
+      emergencyContactName: workers.emergencyContactName,
+      emergencyContactPhone: workers.emergencyContactPhone,
+      status: workers.status,
+    })
+    .from(workers)
+    .innerJoin(users, eq(users.id, workers.userId))
+    .where(eq(workers.userId, id))
+    .limit(1);
+
+  if (!worker || worker.role !== "worker") notFound();
+
+  const assignments = await db
+    .select({
+      id: projectAssignments.id,
+      projectId: projects.id,
+      projectCode: projects.code,
+      projectName: projects.name,
+      dailyRate: projectAssignments.dailyRate,
+      startDate: projectAssignments.startDate,
+      endDate: projectAssignments.endDate,
+    })
+    .from(projectAssignments)
+    .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
+    .where(eq(projectAssignments.workerId, id))
+    .orderBy(desc(projectAssignments.startDate), asc(projectAssignments.id));
+
+  const openAssignments = assignments.filter((a) => !a.endDate);
+  const closedAssignments = assignments.filter((a) => a.endDate);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <Link href="/app/workers" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
+          Back to workers
+        </Link>
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-3xl font-semibold">{worker.fullName}</h1>
+          <span className="status-chip" data-tone={worker.status === "active" ? "ok" : "muted"}>
+            {worker.status}
+          </span>
+        </div>
+        <p className="mt-1 font-mono text-sm text-ink-soft">
+          {worker.workerCode} · {worker.phone}
+        </p>
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-6">
+          {canWrite ? (
+            <section aria-labelledby="profile-heading" className="panel p-5">
+              <h2 id="profile-heading" className="font-display text-xl font-semibold">
+                Worker record
+              </h2>
+              <p className="mt-1 mb-4 text-sm text-ink-soft">
+                Edits are kept in the ledger with the old and new values.
+              </p>
+              <ActionForm action={updateWorker} submitLabel="Save changes" pendingLabel="Saving..." className="flex flex-col gap-4">
+                <input type="hidden" name="workerId" value={worker.id} />
+                <div>
+                  <label htmlFor="edit-fullName" className="field-label">
+                    Full name
+                  </label>
+                  <input id="edit-fullName" name="fullName" defaultValue={worker.fullName} required className="field-input" />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="edit-phone" className="field-label">
+                      Mobile number
+                    </label>
+                    <input id="edit-phone" name="phone" type="tel" inputMode="tel" defaultValue={worker.phone ?? ""} required className="field-input" />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-code" className="field-label">
+                      Worker code
+                    </label>
+                    <input id="edit-code" name="workerCode" defaultValue={worker.workerCode} required className="field-input" />
+                  </div>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="edit-trade" className="field-label">
+                      Trade or role
+                    </label>
+                    <input id="edit-trade" name="trade" defaultValue={worker.trade} className="field-input" />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-dateHired" className="field-label">
+                      Date hired
+                    </label>
+                    <input id="edit-dateHired" name="dateHired" type="date" defaultValue={worker.dateHired ?? ""} className="field-input" />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="edit-address" className="field-label">
+                    Address <span className="font-normal">(optional)</span>
+                  </label>
+                  <input id="edit-address" name="address" defaultValue={worker.address ?? ""} className="field-input" />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="edit-emergencyName" className="field-label">
+                      Emergency contact <span className="font-normal">(optional)</span>
+                    </label>
+                    <input
+                      id="edit-emergencyName"
+                      name="emergencyContactName"
+                      defaultValue={worker.emergencyContactName ?? ""}
+                      className="field-input"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="edit-emergencyPhone" className="field-label">
+                      Emergency number <span className="font-normal">(optional)</span>
+                    </label>
+                    <input
+                      id="edit-emergencyPhone"
+                      name="emergencyContactPhone"
+                      type="tel"
+                      defaultValue={worker.emergencyContactPhone ?? ""}
+                      className="field-input"
+                    />
+                  </div>
+                </div>
+              </ActionForm>
+            </section>
+          ) : (
+            <section aria-labelledby="profile-heading" className="panel p-5">
+              <h2 id="profile-heading" className="font-display text-xl font-semibold">
+                Worker record
+              </h2>
+              <dl className="mt-4 grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-2">
+                <div>
+                  <dt className="font-mono text-xs text-ink-soft">TRADE</dt>
+                  <dd>{worker.trade || "Not set"}</dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-xs text-ink-soft">DATE HIRED</dt>
+                  <dd>{worker.dateHired ? formatDate(worker.dateHired) : "Not set"}</dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-xs text-ink-soft">ADDRESS</dt>
+                  <dd>{worker.address || "Not set"}</dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-xs text-ink-soft">EMERGENCY CONTACT</dt>
+                  <dd>
+                    {worker.emergencyContactName || "Not set"}
+                    {worker.emergencyContactPhone ? ` · ${worker.emergencyContactPhone}` : ""}
+                  </dd>
+                </div>
+              </dl>
+              <p className="mt-4 text-sm text-ink-soft">Only an owner or engineer can edit worker records.</p>
+            </section>
+          )}
+
+          {canWrite ? (
+            <section aria-labelledby="pin-heading" className="panel p-5">
+              <h2 id="pin-heading" className="font-display text-xl font-semibold">
+                PIN and access
+              </h2>
+              <p className="mt-1 mb-4 text-sm text-ink-soft">
+                Resetting the PIN signs the worker out everywhere.
+              </p>
+              <ActionForm action={resetWorkerPin} submitLabel="Reset PIN" pendingLabel="Resetting..." className="flex flex-col gap-4">
+                <input type="hidden" name="workerId" value={worker.id} />
+                <div>
+                  <label htmlFor="new-pin" className="field-label">
+                    New 6-digit PIN
+                  </label>
+                  <input
+                    id="new-pin"
+                    name="pin"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    required
+                    className="field-input font-mono"
+                    placeholder="••••••"
+                    autoComplete="off"
+                  />
+                </div>
+              </ActionForm>
+
+              <div className="mt-6 border-t border-line pt-4">
+                <ActionForm
+                  action={setWorkerStatus}
+                  submitLabel={worker.status === "active" ? "Deactivate worker" : "Reactivate worker"}
+                  pendingLabel="Updating..."
+                  confirmText={
+                    worker.status === "active"
+                      ? "Deactivate this worker? They will be signed out and cannot be assigned to projects."
+                      : undefined
+                  }
+                  submitClassName={worker.status === "active" ? "btn btn-danger" : "btn btn-ink"}
+                >
+                  <input type="hidden" name="workerId" value={worker.id} />
+                  <input type="hidden" name="status" value={worker.status === "active" ? "inactive" : "active"} />
+                </ActionForm>
+              </div>
+            </section>
+          ) : null}
+        </div>
+
+        <section aria-labelledby="assignments-heading" className="flex flex-col gap-4">
+          <div className="panel">
+            <div className="border-b border-line px-4 py-3">
+              <h2 id="assignments-heading" className="font-display text-xl font-semibold">
+                Project assignments
+              </h2>
+            </div>
+            {openAssignments.length === 0 ? (
+              <p className="px-4 py-5 text-[15px] text-ink-soft">
+                No open assignment. Add one from the{" "}
+                <Link href="/app/projects" className="font-semibold text-accent-dark underline">
+                  project page
+                </Link>
+                .
+              </p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {openAssignments.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                    <div>
+                      <Link href={`/app/projects/${a.projectId}`} className="font-semibold text-accent-dark underline">
+                        {a.projectName}
+                      </Link>
+                      <p className="font-mono text-xs text-ink-soft">
+                        {a.projectCode} · since {formatDate(a.startDate)}
+                      </p>
+                    </div>
+                    <p className="font-mono text-sm font-medium">{peso(a.dailyRate)} / day</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {closedAssignments.length > 0 ? (
+            <div className="panel">
+              <div className="border-b border-line px-4 py-3">
+                <h3 className="font-display text-lg font-semibold">Ended assignments</h3>
+              </div>
+              <ul className="divide-y divide-line">
+                {closedAssignments.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                    <div>
+                      <Link href={`/app/projects/${a.projectId}`} className="font-semibold text-accent-dark underline">
+                        {a.projectName}
+                      </Link>
+                      <p className="font-mono text-xs text-ink-soft">
+                        {formatDate(a.startDate)} to {a.endDate ? formatDate(a.endDate) : ""}
+                      </p>
+                    </div>
+                    <p className="font-mono text-sm text-ink-soft">{peso(a.dailyRate)} / day</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </section>
+      </div>
+    </div>
+  );
+}
