@@ -56,12 +56,28 @@ function formatComponentAmount(amount: string, calcMethod: string): string {
   }
 }
 
+function scheduleText(schedule: {
+  shiftStart: string | null;
+  shiftEnd: string | null;
+  breakStart: string | null;
+  breakEnd: string | null;
+}): string {
+  if (!schedule.shiftStart || !schedule.shiftEnd) return "Not set";
+  const breakPart =
+    schedule.breakStart && schedule.breakEnd
+      ? ` · break ${schedule.breakStart}–${schedule.breakEnd}`
+      : "";
+  return `${schedule.shiftStart}–${schedule.shiftEnd}${breakPart}`;
+}
+
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePageUser("projects.read");
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
   const canWrite = can(user.role, "projects.write");
   const canAssign = can(user.role, "assignments.write");
+  const canManagePay = can(user.role, "pay_components.write");
+  const canManageDevices = can(user.role, "devices.manage");
 
   const [project] = await db
     .select()
@@ -121,7 +137,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const projectActive = project.status === "active";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div>
         <Link href="/app/projects" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
           Back to projects
@@ -132,308 +148,310 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             {project.status}
           </span>
         </div>
-        <p className="mt-1 font-mono text-sm text-ink-soft">
-          {project.code} · {project.latitude.toFixed(5)}, {project.longitude.toFixed(5)} · fence {project.geofenceRadiusM} m
+        <p className="mt-1 font-mono text-xs text-ink-soft">
+          {project.code} · {peso(project.onsitePremium)} onsite/day · {scheduleText(project)}
         </p>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section aria-labelledby="project-info-heading" className="panel p-5">
-          <h2 id="project-info-heading" className="font-display text-xl font-semibold">
-            Site details and geofence
-          </h2>
-          <p className="mt-1 mb-4 text-sm text-ink-soft">
-            Moving the pin or changing the radius is recorded in the ledger with the old values.
-          </p>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section aria-labelledby="project-info-heading" className="panel">
+          <div className="border-b border-line px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="project-info-heading" className="font-display text-lg font-semibold">
+                Site details
+              </h2>
+              <span className="font-mono text-xs text-ink-soft">
+                {project.latitude.toFixed(5)}, {project.longitude.toFixed(5)} · {project.geofenceRadiusM} m fence
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-ink-soft">
+              {project.client || "No client"} · {project.locationText || "No site address"}
+            </p>
+            <p className="mt-1 font-mono text-xs text-ink-soft">
+              {peso(project.onsitePremium)} onsite/day · {scheduleText(project)}
+            </p>
+          </div>
 
           {canWrite ? (
             <>
-              <ActionForm action={updateProject} submitLabel="Save project" pendingLabel="Saving..." className="flex flex-col gap-4">
-                <input type="hidden" name="projectId" value={project.id} />
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="p-code" className="field-label">
-                      Project code
-                    </label>
-                    <input id="p-code" name="code" defaultValue={project.code} required className="field-input" />
-                  </div>
-                  <div>
-                    <label htmlFor="p-name" className="field-label">
-                      Project name
-                    </label>
-                    <input id="p-name" name="name" defaultValue={project.name} required className="field-input" />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="p-client" className="field-label">
-                    Client <span className="font-normal">(optional)</span>
-                  </label>
-                  <input id="p-client" name="client" defaultValue={project.client ?? ""} className="field-input" />
-                </div>
-                <div>
-                  <label htmlFor="p-location" className="field-label">
-                    Site address or landmark <span className="font-normal">(optional)</span>
-                  </label>
-                  <input id="p-location" name="locationText" defaultValue={project.locationText ?? ""} className="field-input" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="p-lat" className="field-label">
-                      Latitude
-                    </label>
-                    <input
-                      id="p-lat"
-                      name="latitude"
-                      inputMode="decimal"
-                      defaultValue={String(project.latitude)}
-                      required
-                      className="field-input font-mono"
+              <details className="group">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
+                  Edit site details
+                  <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Open</span>
+                  <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
+                </summary>
+                <div className="border-t border-line px-4 py-4">
+                  <ActionForm action={updateProject} submitLabel="Save project" pendingLabel="Saving..." className="flex flex-col gap-3">
+                    <input type="hidden" name="projectId" value={project.id} />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="p-code" className="field-label">
+                          Project code
+                        </label>
+                        <input id="p-code" name="code" defaultValue={project.code} required className="field-input" />
+                      </div>
+                      <div>
+                        <label htmlFor="p-name" className="field-label">
+                          Project name
+                        </label>
+                        <input id="p-name" name="name" defaultValue={project.name} required className="field-input" />
+                      </div>
+                      <div>
+                        <label htmlFor="p-client" className="field-label">
+                          Client <span className="font-normal">(optional)</span>
+                        </label>
+                        <input id="p-client" name="client" defaultValue={project.client ?? ""} className="field-input" />
+                      </div>
+                      <div>
+                        <label htmlFor="p-location" className="field-label">
+                          Site address <span className="font-normal">(optional)</span>
+                        </label>
+                        <input id="p-location" name="locationText" defaultValue={project.locationText ?? ""} className="field-input" />
+                      </div>
+                      <div>
+                        <label htmlFor="p-lat" className="field-label">
+                          Latitude
+                        </label>
+                        <input
+                          id="p-lat"
+                          name="latitude"
+                          inputMode="decimal"
+                          defaultValue={String(project.latitude)}
+                          required
+                          className="field-input font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="p-lng" className="field-label">
+                          Longitude
+                        </label>
+                        <input
+                          id="p-lng"
+                          name="longitude"
+                          inputMode="decimal"
+                          defaultValue={String(project.longitude)}
+                          required
+                          className="field-input font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="p-radius" className="field-label">
+                          Geofence radius (m)
+                        </label>
+                        <input
+                          id="p-radius"
+                          name="geofenceRadiusM"
+                          inputMode="numeric"
+                          defaultValue={String(project.geofenceRadiusM)}
+                          required
+                          className="field-input font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="p-onPrem" className="field-label">
+                          Onsite premium (₱ / day)
+                        </label>
+                        <input
+                          id="p-onPrem"
+                          name="onsitePremium"
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.01"
+                          defaultValue={Number(project.onsitePremium)}
+                          required
+                          className="field-input font-mono"
+                        />
+                      </div>
+                    </div>
+                    <ScheduleFields
+                      idPrefix="project-edit"
+                      defaults={{
+                        shiftStart: project.shiftStart,
+                        shiftEnd: project.shiftEnd,
+                        breakStart: project.breakStart,
+                        breakEnd: project.breakEnd,
+                      }}
+                      legend="Work schedule"
+                      hint="Payroll deducts late and undertime per minute, with no grace. Break is unpaid."
                     />
-                  </div>
-                  <div>
-                    <label htmlFor="p-lng" className="field-label">
-                      Longitude
-                    </label>
-                    <input
-                      id="p-lng"
-                      name="longitude"
-                      inputMode="decimal"
-                      defaultValue={String(project.longitude)}
-                      required
-                      className="field-input font-mono"
-                    />
-                  </div>
+                  </ActionForm>
                 </div>
-                <div>
-                  <label htmlFor="p-radius" className="field-label">
-                    Geofence radius (meters)
-                  </label>
-                  <input
-                    id="p-radius"
-                    name="geofenceRadiusM"
-                    inputMode="numeric"
-                    defaultValue={String(project.geofenceRadiusM)}
-                    required
-                    className="field-input font-mono"
-                  />
-                  <span className="field-help">Accept 25 to 5000 meters. Punches outside this radius are rejected.</span>
-                </div>
-                <div>
-                  <label htmlFor="p-onPrem" className="field-label">
-                    Onsite premium (₱ / day)
-                  </label>
-                  <input
-                    id="p-onPrem"
-                    name="onsitePremium"
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="0.01"
-                    defaultValue={Number(project.onsitePremium)}
-                    required
-                    className="field-input font-mono"
-                  />
-                  <span className="field-help">Added to the worker&apos;s base rate on the weekly payroll sheet. Use 0 for offsite, 100 for onsite.</span>
-                </div>
-                <ScheduleFields
-                  idPrefix="project-edit"
-                  defaults={{
-                    shiftStart: project.shiftStart,
-                    shiftEnd: project.shiftEnd,
-                    breakStart: project.breakStart,
-                    breakEnd: project.breakEnd,
-                  }}
-                  legend="Work schedule"
-                  hint="Payroll uses this shift to deduct late and undertime per minute with no grace period. Break is unpaid."
-                />
-              </ActionForm>
+              </details>
 
-              <div className="mt-6 border-t border-line pt-4">
-                <ActionForm
-                  action={setProjectStatus}
-                  submitLabel={projectActive ? "Archive project" : "Reactivate project"}
-                  pendingLabel="Updating..."
-                  confirmText={
-                    projectActive
-                      ? "Archive this project? Existing records stay intact, but no new assignments can be added."
-                      : undefined
-                  }
-                  submitClassName={projectActive ? "btn btn-danger" : "btn btn-ink"}
-                >
-                  <input type="hidden" name="projectId" value={project.id} />
-                  <input type="hidden" name="status" value={projectActive ? "archived" : "active"} />
-                </ActionForm>
-                <div className="mt-4 border-t border-line pt-4">
+              <details className="group border-t border-line">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
+                  Archive / delete
+                  <span className="font-mono text-xs font-normal text-ink-soft">{project.status}</span>
+                </summary>
+                <div className="flex flex-col gap-3 border-t border-line px-4 py-4">
                   <ActionForm
-                    action={deleteProject}
-                    submitLabel="Delete project"
-                    pendingLabel="Deleting..."
-                    submitClassName="btn btn-danger"
-                    confirmText="Delete this project? Archived projects are removed from lists while past attendance and payroll records stay intact."
+                    action={setProjectStatus}
+                    submitLabel={projectActive ? "Archive project" : "Reactivate project"}
+                    pendingLabel="Updating..."
+                    confirmText={
+                      projectActive
+                        ? "Archive this project? Existing records stay intact, but no new assignments can be added."
+                        : undefined
+                    }
+                    submitClassName={projectActive ? "btn btn-danger" : "btn btn-ink"}
                   >
                     <input type="hidden" name="projectId" value={project.id} />
+                    <input type="hidden" name="status" value={projectActive ? "archived" : "active"} />
                   </ActionForm>
-                  <p className="mt-2 text-sm text-ink-soft">
-                    Projects with attendance or payroll history must be archived first. Deleting an archived project
-                    hides it from lists and keeps its records.
-                  </p>
+                  {projectActive ? (
+                    <p className="text-xs text-ink-soft">Archive first to delete. Past attendance and payroll records stay intact.</p>
+                  ) : (
+                    <>
+                      <ActionForm
+                        action={deleteProject}
+                        submitLabel="Delete project"
+                        pendingLabel="Deleting..."
+                        submitClassName="btn btn-danger"
+                        confirmText="Delete this project? Archived projects are removed from lists while past attendance and payroll records stay intact."
+                      >
+                        <input type="hidden" name="projectId" value={project.id} />
+                      </ActionForm>
+                      <p className="text-xs text-ink-soft">Deleting hides this project from lists. Past records stay intact.</p>
+                    </>
+                  )}
                 </div>
-              </div>
+              </details>
             </>
           ) : (
-            <dl className="grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-2">
-              <div>
-                <dt className="font-mono text-xs text-ink-soft">CLIENT</dt>
-                <dd>{project.client || "Not set"}</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-xs text-ink-soft">SITE</dt>
-                <dd>{project.locationText || "Not set"}</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-xs text-ink-soft">PIN</dt>
-                <dd className="font-mono">
-                  {project.latitude.toFixed(5)}, {project.longitude.toFixed(5)}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-mono text-xs text-ink-soft">RADIUS</dt>
-                <dd className="font-mono">{project.geofenceRadiusM} m</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-xs text-ink-soft">ONSITE PREMIUM</dt>
-                <dd className="font-mono">{peso(project.onsitePremium)} / day</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-xs text-ink-soft">WORK SCHEDULE</dt>
-                <dd className="font-mono">
-                  {project.shiftStart && project.shiftEnd
-                    ? `${project.shiftStart}–${project.shiftEnd}${
-                        project.breakStart && project.breakEnd
-                          ? ` · break ${project.breakStart}–${project.breakEnd}`
-                          : ""
-                      }`
-                    : "Not set"}
-                </dd>
-              </div>
-              <p className="text-sm text-ink-soft sm:col-span-2">Only an owner or engineer can edit project details.</p>
-            </dl>
+            <p className="px-4 py-3 text-xs text-ink-soft">Only an owner or engineer can edit project details.</p>
           )}
         </section>
 
         <div className="flex flex-col gap-6">
           <section aria-labelledby="assignments-heading" className="panel">
-            <div className="border-b border-line px-4 py-3">
-              <h2 id="assignments-heading" className="font-display text-xl font-semibold">
-                Assigned workers
+            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <h2 id="assignments-heading" className="font-display text-lg font-semibold">
+                Crew
               </h2>
-              <p className="font-mono text-xs text-ink-soft">
+              <span className="font-mono text-xs text-ink-soft">
                 {openAssignments.length} open / {assignments.length} total
-              </p>
+              </span>
             </div>
 
             {openAssignments.length === 0 ? (
-              <p className="px-4 py-4 text-[15px] text-ink-soft">
-                No worker is assigned yet.{" "}
-                {canWrite ? "Use the form below to assign the first crew member." : "An owner or engineer assigns workers."}
-              </p>
+              <p className="px-4 py-4 text-sm text-ink-soft">No worker assigned yet.</p>
             ) : (
               <ul className="divide-y divide-line">
                 {openAssignments.map((a) => (
-                  <li key={a.id} className="flex flex-col gap-3 px-4 py-3">
+                  <li key={a.id} className="flex flex-col gap-1.5 px-4 py-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div>
-                        <Link href={`/app/workers/${a.workerId}`} className="font-semibold text-accent-dark underline">
+                        <Link href={`/app/workers/${a.workerId}`} className="text-sm font-semibold text-accent-dark underline">
                           {a.workerName}
                         </Link>
-                        <span className="ml-2 font-mono text-xs text-ink-soft">{a.workerCode}</span>
+                        <span className="ml-2 font-mono text-[11px] text-ink-soft">{a.workerCode}</span>
                       </div>
-                      <p className="font-mono text-sm">{peso(a.dailyRate)} / day</p>
+                      <p className="font-mono text-sm">{peso(a.dailyRate)}/day</p>
                     </div>
-                    <p className="font-mono text-xs text-ink-soft">
-                      Since {formatDate(a.startDate)}
-                      {a.overrideShiftStart && a.overrideShiftEnd
-                        ? ` · override ${a.overrideShiftStart}–${a.overrideShiftEnd}${
-                            a.overrideBreakStart && a.overrideBreakEnd
-                              ? ` · break ${a.overrideBreakStart}–${a.overrideBreakEnd}`
-                              : ""
-                          }`
-                        : ""}
-                    </p>
-                    {canWrite ? (
-                      <ActionForm
-                        action={endAssignment}
-                        submitLabel="End assignment"
-                        pendingLabel="Ending..."
-                        confirmText="End this assignment? The worker stays in the records with the end date you set."
-                        submitClassName="btn"
-                        className="flex flex-wrap items-end gap-3"
-                      >
-                        <input type="hidden" name="assignmentId" value={a.id} />
-                        <div>
-                          <label htmlFor={`end-${a.id}`} className="field-label">
-                            Last day
-                          </label>
-                          <input
-                            id={`end-${a.id}`}
-                            name="endDate"
-                            type="date"
-                            defaultValue={today}
-                            min={a.startDate}
-                            required
-                            className="field-input w-auto"
-                          />
-                        </div>
-                      </ActionForm>
-                    ) : null}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-mono text-[11px] text-ink-soft">
+                        Since {formatDate(a.startDate)}
+                        {a.overrideShiftStart && a.overrideShiftEnd
+                          ? ` · override ${scheduleText({
+                              shiftStart: a.overrideShiftStart,
+                              shiftEnd: a.overrideShiftEnd,
+                              breakStart: a.overrideBreakStart,
+                              breakEnd: a.overrideBreakEnd,
+                            })}`
+                          : ""}
+                      </p>
+                      {canWrite ? (
+                        <details className="text-xs">
+                          <summary className="inline-flex min-h-9 cursor-pointer items-center font-semibold text-accent-dark underline">
+                            End assignment
+                          </summary>
+                          <div className="mt-1">
+                            <ActionForm
+                              action={endAssignment}
+                              submitLabel="End assignment"
+                              pendingLabel="Ending..."
+                              confirmText="End this assignment? The worker stays in the records with the end date you set."
+                              submitClassName="btn px-3"
+                              className="flex flex-wrap items-end gap-2"
+                            >
+                              <input type="hidden" name="assignmentId" value={a.id} />
+                              <div>
+                                <label htmlFor={`end-${a.id}`} className="field-label">
+                                  Last day
+                                </label>
+                                <input
+                                  id={`end-${a.id}`}
+                                  name="endDate"
+                                  type="date"
+                                  defaultValue={today}
+                                  min={a.startDate}
+                                  required
+                                  className="field-input w-auto"
+                                />
+                              </div>
+                            </ActionForm>
+                          </div>
+                        </details>
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ul>
             )}
 
             {canWrite ? (
-              <div className="border-t border-line px-4 py-4">
-                <h3 className="font-display text-lg font-semibold">Assign a worker</h3>
-                {!projectActive ? (
-                  <p className="mt-1 text-sm text-ink-soft">Reactivate the project before adding assignments.</p>
-                ) : eligibleWorkers.length === 0 ? (
-                  <p className="mt-1 text-sm text-ink-soft">
-                    No active worker is available.{" "}
-                    <Link href="/app/workers" className="font-semibold text-accent-dark underline">
-                      Add or reactivate a worker
-                    </Link>
-                    .
-                  </p>
-                ) : (
-                  <ActionForm action={createAssignment} submitLabel="Assign worker" pendingLabel="Assigning..." className="mt-2 flex flex-col gap-3">
-                    <input type="hidden" name="projectId" value={project.id} />
-                    <AssignmentRateFields
-                      defaultStartDate={today}
-                      workers={eligibleWorkers.map((w) => ({
-                        id: w.id,
-                        label: `${w.workerCode} · ${w.fullName}`,
-                        baseRate: w.baseRate,
-                      }))}
-                    />
-                  </ActionForm>
-                )}
-              </div>
+              <details className="group border-t border-line">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
+                  Assign worker
+                  <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Open</span>
+                  <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
+                </summary>
+                <div className="border-t border-line px-4 py-4">
+                  {!projectActive ? (
+                    <p className="text-sm text-ink-soft">Reactivate the project before adding assignments.</p>
+                  ) : eligibleWorkers.length === 0 ? (
+                    <p className="text-sm text-ink-soft">
+                      No active worker is available.{" "}
+                      <Link href="/app/workers" className="font-semibold text-accent-dark underline">
+                        Add or reactivate a worker
+                      </Link>
+                      .
+                    </p>
+                  ) : (
+                    <ActionForm action={createAssignment} submitLabel="Assign worker" pendingLabel="Assigning..." className="flex flex-col gap-3">
+                      <input type="hidden" name="projectId" value={project.id} />
+                      <AssignmentRateFields
+                        defaultStartDate={today}
+                        workers={eligibleWorkers.map((w) => ({
+                          id: w.id,
+                          label: `${w.workerCode} · ${w.fullName}`,
+                          baseRate: w.baseRate,
+                        }))}
+                      />
+                    </ActionForm>
+                  )}
+                </div>
+              </details>
             ) : null}
 
             {endedAssignments.length > 0 ? (
-              <div className="border-t border-line px-4 py-3">
-                <h3 className="font-display text-lg font-semibold">Ended assignments</h3>
-                <ul className="mt-2 divide-y divide-line text-sm">
+              <details className="group border-t border-line">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
+                  Ended assignments
+                  <span className="font-mono text-xs font-normal text-ink-soft">{endedAssignments.length}</span>
+                </summary>
+                <ul className="divide-y divide-line border-t border-line text-sm">
                   {endedAssignments.map((a) => (
-                    <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
                       <span>
                         <Link href={`/app/workers/${a.workerId}`} className="font-semibold text-accent-dark underline">
                           {a.workerName}
                         </Link>{" "}
-                        <span className="font-mono text-xs text-ink-soft">{a.workerCode}</span>
+                        <span className="font-mono text-[11px] text-ink-soft">{a.workerCode}</span>
                       </span>
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs text-ink-soft">
+                        <span className="font-mono text-[11px] text-ink-soft">
                           {formatDate(a.startDate)} to {a.endDate ? formatDate(a.endDate) : ""}
                         </span>
                         {canAssign ? (
@@ -451,46 +469,41 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             ) : null}
           </section>
 
           <section aria-labelledby="components-heading" className="panel">
-            <div className="border-b border-line px-4 py-3">
-              <h2 id="components-heading" className="font-display text-xl font-semibold">
+            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <h2 id="components-heading" className="font-display text-lg font-semibold">
                 Payroll line items
               </h2>
-              <p className="text-sm text-ink-soft">
-                Rates and rules this project uses when payroll is computed.
-              </p>
+              <span className="font-mono text-xs text-ink-soft">{components.length}</span>
             </div>
 
             {components.length === 0 ? (
-              <p className="px-4 py-4 text-[15px] text-ink-soft">
-                No line items yet. Add allowances, overtime rules, or deductions the engineer sets for this site.
-              </p>
+              <p className="px-4 py-4 text-sm text-ink-soft">No line items yet.</p>
             ) : (
               <ul className="divide-y divide-line">
                 {components.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
                     <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">{c.name}</span>
-                        <span className="font-mono text-xs text-ink-soft">
-                          {c.kind} · {CALC_METHOD_LABELS[c.calcMethod]}
-                        </span>
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                        {c.name}
                         <span className="status-chip" data-tone={c.isActive ? "ok" : "muted"}>
                           {c.isActive ? "active" : "inactive"}
                         </span>
                       </p>
-                      <p className="font-mono text-sm">{formatComponentAmount(c.amount, c.calcMethod)}</p>
+                      <p className="font-mono text-xs text-ink-soft">
+                        {c.kind} · {CALC_METHOD_LABELS[c.calcMethod]} · {formatComponentAmount(c.amount, c.calcMethod)}
+                      </p>
                     </div>
-                    {canWrite ? (
+                    {canManagePay ? (
                       <ActionForm
                         action={setPayComponentActive}
                         submitLabel={c.isActive ? "Deactivate" : "Reactivate"}
                         pendingLabel="Updating..."
-                        submitClassName="btn"
+                        submitClassName="btn px-3"
                       >
                         <input type="hidden" name="componentId" value={c.id} />
                         <input type="hidden" name="isActive" value={c.isActive ? "false" : "true"} />
@@ -501,109 +514,109 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               </ul>
             )}
 
-            {can(user.role, "pay_components.write") ? (
-              <div className="border-t border-line px-4 py-4">
-                <h3 className="font-display text-lg font-semibold">Add line item</h3>
-                <ActionForm action={createPayComponent} submitLabel="Add line item" pendingLabel="Adding..." className="mt-2 flex flex-col gap-3">
-                  <input type="hidden" name="projectId" value={project.id} />
-                  <div>
-                    <label htmlFor="pc-name" className="field-label">
-                      Name
-                    </label>
-                    <input
-                      id="pc-name"
-                      name="name"
-                      required
-                      className="field-input"
-                      placeholder="Meal allowance, overtime, uniform"
-                      autoComplete="off"
-                    />
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
+            {canManagePay ? (
+              <details className="group border-t border-line">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
+                  Add line item
+                  <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Open</span>
+                  <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
+                </summary>
+                <div className="border-t border-line px-4 py-4">
+                  <ActionForm action={createPayComponent} submitLabel="Add line item" pendingLabel="Adding..." className="flex flex-col gap-3">
+                    <input type="hidden" name="projectId" value={project.id} />
                     <div>
-                      <label htmlFor="pc-kind" className="field-label">
-                        Type
+                      <label htmlFor="pc-name" className="field-label">
+                        Name
                       </label>
-                      <select id="pc-kind" name="kind" required className="field-input" defaultValue="earning">
-                        <option value="earning">Earning (adds to pay)</option>
-                        <option value="deduction">Deduction (takes from pay)</option>
-                      </select>
+                      <input
+                        id="pc-name"
+                        name="name"
+                        required
+                        className="field-input"
+                        placeholder="Meal allowance, overtime, uniform"
+                        autoComplete="off"
+                      />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="pc-kind" className="field-label">
+                          Type
+                        </label>
+                        <select id="pc-kind" name="kind" required className="field-input" defaultValue="earning">
+                          <option value="earning">Earning (adds to pay)</option>
+                          <option value="deduction">Deduction (takes from pay)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="pc-calc" className="field-label">
+                          How it is computed
+                        </label>
+                        <select id="pc-calc" name="calcMethod" required className="field-input" defaultValue="fixed_per_cutoff">
+                          {Object.entries(CALC_METHOD_LABELS).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
                     <div>
-                      <label htmlFor="pc-calc" className="field-label">
-                        How it is computed
+                      <label htmlFor="pc-amount" className="field-label">
+                        Amount (PHP, or percent for percent-of-basic)
                       </label>
-                      <select id="pc-calc" name="calcMethod" required className="field-input" defaultValue="fixed_per_cutoff">
-                        {Object.entries(CALC_METHOD_LABELS).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
+                      <input
+                        id="pc-amount"
+                        name="amount"
+                        inputMode="decimal"
+                        required
+                        className="field-input font-mono"
+                        placeholder="150.00"
+                        autoComplete="off"
+                      />
+                      <span className="field-help">
+                        Fixed per cut-off adds once; per day and per hour multiply by time; percent multiplies basic pay;
+                        manual is entered during payroll.
+                      </span>
                     </div>
-                  </div>
-                  <div>
-                    <label htmlFor="pc-amount" className="field-label">
-                      Amount (PHP, or percent for percent-of-basic)
-                    </label>
-                    <input
-                      id="pc-amount"
-                      name="amount"
-                      inputMode="decimal"
-                      required
-                      className="field-input font-mono"
-                      placeholder="150.00"
-                      autoComplete="off"
-                    />
-                    <span className="field-help">
-                      Fixed per cut-off adds once each payroll cut-off. Per day and per hour multiply by time worked.
-                      Percent of basic pay multiplies basic pay (max 100). Manual is entered during payroll.
-                    </span>
-                  </div>
-                </ActionForm>
-              </div>
+                  </ActionForm>
+                </div>
+              </details>
             ) : null}
           </section>
 
           <section aria-labelledby="devices-heading" className="panel">
-            <div className="border-b border-line px-4 py-3">
-              <h2 id="devices-heading" className="font-display text-xl font-semibold">
+            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <h2 id="devices-heading" className="font-display text-lg font-semibold">
                 Kiosk devices
               </h2>
-              <p className="text-sm text-ink-soft">
-                Tablets paired to this site&apos;s geofence. Each link is shown once when created; revoke a lost or
-                replaced tablet.
-              </p>
+              <span className="font-mono text-xs text-ink-soft">{projectDevices.length}</span>
             </div>
             {projectDevices.length === 0 ? (
-              <p className="px-4 py-4 text-[15px] text-ink-soft">
-                No kiosk paired yet.{" "}
-                {can(user.role, "devices.manage")
-                  ? "Create a kiosk link below and open it on the site tablet."
-                  : "An owner or engineer pairs kiosks."}
+              <p className="px-4 py-4 text-sm text-ink-soft">
+                No kiosk paired yet.{canManageDevices ? "" : " An owner or engineer pairs kiosks."}
               </p>
             ) : (
               <ul className="divide-y divide-line">
                 {projectDevices.map((d) => (
-                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
                     <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">{d.label}</span>
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                        {d.label}
                         <span className="status-chip" data-tone={d.isActive ? "ok" : "muted"}>
                           {d.isActive ? "active" : "revoked"}
                         </span>
                       </p>
-                      <p className="font-mono text-xs text-ink-soft">
+                      <p className="font-mono text-[11px] text-ink-soft">
                         Created {formatDate(d.createdAt)}
                         {d.lastSeenAt ? ` · last punch ${formatDate(d.lastSeenAt)}` : " · never used"}
                       </p>
                     </div>
-                    {d.isActive && can(user.role, "devices.manage") ? (
+                    {d.isActive && canManageDevices ? (
                       <ActionForm
                         action={revokeDevice}
                         submitLabel="Revoke"
                         pendingLabel="Revoking..."
-                        submitClassName="btn btn-danger"
+                        submitClassName="btn btn-danger px-3"
                         confirmText={`Revoke kiosk "${d.label}"? The tablet will stop accepting punches immediately.`}
                       >
                         <input type="hidden" name="deviceId" value={d.id} />
@@ -613,28 +626,34 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 ))}
               </ul>
             )}
-            {can(user.role, "devices.manage") ? (
-              <div className="border-t border-line px-4 py-4">
-                <h3 className="font-display text-lg font-semibold">Pair a kiosk tablet</h3>
-                <ActionForm action={createDevice} submitLabel="Create kiosk link" pendingLabel="Creating..." className="mt-2 flex flex-col gap-3">
-                  <input type="hidden" name="projectId" value={project.id} />
-                  <div>
-                    <label htmlFor="dev-label" className="field-label">
-                      Device label
-                    </label>
-                    <input
-                      id="dev-label"
-                      name="label"
-                      required
-                      minLength={2}
-                      maxLength={60}
-                      className="field-input"
-                      placeholder="Gate tablet, timekeeper iPad"
-                      autoComplete="off"
-                    />
-                  </div>
-                </ActionForm>
-              </div>
+            {canManageDevices ? (
+              <details className="group border-t border-line">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
+                  Pair a kiosk
+                  <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Open</span>
+                  <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
+                </summary>
+                <div className="border-t border-line px-4 py-4">
+                  <ActionForm action={createDevice} submitLabel="Create kiosk link" pendingLabel="Creating..." className="flex flex-col gap-3">
+                    <input type="hidden" name="projectId" value={project.id} />
+                    <div>
+                      <label htmlFor="dev-label" className="field-label">
+                        Device label
+                      </label>
+                      <input
+                        id="dev-label"
+                        name="label"
+                        required
+                        minLength={2}
+                        maxLength={60}
+                        className="field-input"
+                        placeholder="Gate tablet, timekeeper iPad"
+                        autoComplete="off"
+                      />
+                    </div>
+                  </ActionForm>
+                </div>
+              </details>
             ) : null}
           </section>
         </div>
