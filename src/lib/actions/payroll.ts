@@ -15,7 +15,7 @@ function revalidatePayroll(runId?: string) {
   revalidatePath("/app/payroll");
   if (runId) revalidatePath(`/app/payroll/${runId}`);
   revalidatePath("/app");
-  revalidatePath("/me");
+  revalidatePath("/payslips");
 }
 
 export async function createPayrollRun(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {

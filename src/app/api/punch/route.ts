@@ -3,7 +3,6 @@ import { z } from "zod";
 import { appendAudit } from "@/lib/audit";
 import { manilaDateKey, manilaDayRange, nextPunchKind, round2 } from "@/lib/attendance";
 import { sha256Hex, verifySecret } from "@/lib/auth/crypto";
-import { getCurrentUser } from "@/lib/auth/session";
 import { clearThrottle, getLockedUntil, recordFailure } from "@/lib/auth/throttle";
 import { db } from "@/lib/db";
 import { attendancePunches, devices, projectAssignments, projects, users } from "@/lib/db/schema";
@@ -15,7 +14,6 @@ const bodySchema = z.object({
   token: z.string().trim().min(10).max(200).optional(),
   phone: z.string().trim().max(30).optional(),
   pin: z.string().trim().max(20).optional(),
-  projectId: z.uuid("Pick a project.").optional(),
   selfie: z
     .string()
     .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, "A selfie photo is required.")
@@ -57,86 +55,60 @@ export async function POST(request: Request): Promise<Response> {
   }
   const body = parsed.data;
 
-  let workerId: string;
-  let workerName: string;
-  let source: "kiosk" | "phone";
-  let deviceId: string | null = null;
-  let site: SiteInfo;
+  const token = body.token;
+  if (!token) return fail(401, "This kiosk is not paired or was revoked. Ask the engineer for a new kiosk link.");
+  if (!body.phone || !body.pin) return fail(400, "Enter your mobile number and PIN.");
+  const source = "kiosk" as const;
 
-  if (body.token) {
-    source = "kiosk";
-    if (!body.phone || !body.pin) return fail(400, "Enter your mobile number and PIN.");
-    const [device] = await db
-      .select({
-        id: devices.id,
-        projectId: devices.projectId,
-        name: projects.name,
-        status: projects.status,
-        latitude: projects.latitude,
-        longitude: projects.longitude,
-        geofenceRadiusM: projects.geofenceRadiusM,
-      })
-      .from(devices)
-      .innerJoin(projects, eq(projects.id, devices.projectId))
-      .where(and(eq(devices.tokenHash, sha256Hex(body.token)), eq(devices.isActive, true)))
-      .limit(1);
-    if (!device) {
-      return fail(401, "This kiosk is not paired or was revoked. Ask the engineer for a new kiosk link.");
-    }
-
-    const phone = normalizePhone(body.phone);
-    if (!/^09\d{9}$/.test(phone)) return fail(400, "Enter a PH mobile number like 09171234567.");
-    if (!/^\d{6}$/.test(body.pin)) return fail(400, "PIN must be exactly 6 digits.");
-
-    const key = `worker:${phone}`;
-    const lockedUntil = await getLockedUntil(key);
-    if (lockedUntil) return fail(429, lockMessage(lockedUntil));
-
-    const [worker] = await db
-      .select({ id: users.id, fullName: users.fullName, pinHash: users.pinHash, isActive: users.isActive })
-      .from(users)
-      .where(and(eq(users.phone, phone), eq(users.role, "worker")))
-      .limit(1);
-    const valid = worker ? await verifySecret(body.pin, worker.pinHash) : false;
-    if (!worker || !valid || !worker.isActive) {
-      await recordFailure(key);
-      return fail(401, "Mobile number or PIN is incorrect.");
-    }
-    await clearThrottle(key);
-
-    workerId = worker.id;
-    workerName = worker.fullName;
-    deviceId = device.id;
-    site = {
-      id: device.projectId,
-      name: device.name,
-      status: device.status,
-      latitude: device.latitude,
-      longitude: device.longitude,
-      geofenceRadiusM: device.geofenceRadiusM,
-    };
-  } else {
-    source = "phone";
-    const session = await getCurrentUser();
-    if (!session || session.role !== "worker") return fail(401, "Sign in to punch.");
-    if (!body.projectId) return fail(400, "Pick a project.");
-    const [project] = await db
-      .select({
-        id: projects.id,
-        name: projects.name,
-        status: projects.status,
-        latitude: projects.latitude,
-        longitude: projects.longitude,
-        geofenceRadiusM: projects.geofenceRadiusM,
-      })
-      .from(projects)
-      .where(eq(projects.id, body.projectId))
-      .limit(1);
-    if (!project) return fail(404, "Project not found.");
-    workerId = session.id;
-    workerName = session.fullName;
-    site = project;
+  const [device] = await db
+    .select({
+      id: devices.id,
+      projectId: devices.projectId,
+      name: projects.name,
+      status: projects.status,
+      latitude: projects.latitude,
+      longitude: projects.longitude,
+      geofenceRadiusM: projects.geofenceRadiusM,
+    })
+    .from(devices)
+    .innerJoin(projects, eq(projects.id, devices.projectId))
+    .where(and(eq(devices.tokenHash, sha256Hex(token)), eq(devices.isActive, true)))
+    .limit(1);
+  if (!device) {
+    return fail(401, "This kiosk is not paired or was revoked. Ask the engineer for a new kiosk link.");
   }
+
+  const phone = normalizePhone(body.phone);
+  if (!/^09\d{9}$/.test(phone)) return fail(400, "Enter a PH mobile number like 09171234567.");
+  if (!/^\d{6}$/.test(body.pin)) return fail(400, "PIN must be exactly 6 digits.");
+
+  const key = `worker:${phone}`;
+  const lockedUntil = await getLockedUntil(key);
+  if (lockedUntil) return fail(429, lockMessage(lockedUntil));
+
+  const [worker] = await db
+    .select({ id: users.id, fullName: users.fullName, pinHash: users.pinHash, isActive: users.isActive })
+    .from(users)
+    .where(and(eq(users.phone, phone), eq(users.role, "worker")))
+    .limit(1);
+  const valid = worker ? await verifySecret(body.pin, worker.pinHash) : false;
+  if (!worker || !valid || !worker.isActive) {
+    await recordFailure(key);
+    return fail(401, "Mobile number or PIN is incorrect.");
+  }
+  await clearThrottle(key);
+
+  const workerId = worker.id;
+  const workerName = worker.fullName;
+  const deviceId = device.id;
+  const site: SiteInfo = {
+    id: device.projectId,
+    name: device.name,
+    status: device.status,
+    latitude: device.latitude,
+    longitude: device.longitude,
+    geofenceRadiusM: device.geofenceRadiusM,
+  };
 
   if (site.status !== "active") return fail(403, "This project is archived and no longer accepts punches.");
 
@@ -213,7 +185,7 @@ export async function POST(request: Request): Promise<Response> {
     await appendAudit(tx, {
       actorUserId: workerId,
       actorRole: "worker",
-      action: source === "kiosk" ? "attendance.punch_kiosk" : "attendance.punch_phone",
+      action: "attendance.punch_kiosk",
       entityType: "attendance_punch",
       entityId: inserted.id,
       detail: {

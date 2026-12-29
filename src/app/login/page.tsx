@@ -2,20 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser, homeFor } from "@/lib/auth/session";
-import { StaffLoginForm, WorkerLoginForm } from "./login-forms";
+import { StaffLoginForm } from "./login-forms";
 
 export const metadata: Metadata = { title: "Sign in" };
 export const instant = false;
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ as?: string }>;
-}) {
+export default async function LoginPage() {
   const user = await getCurrentUser();
   if (user) redirect(homeFor(user.role));
-  const { as } = await searchParams;
-  const mode = as === "worker" ? "worker" : "staff";
 
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -35,63 +29,28 @@ export default async function LoginPage({
             <dt className="font-mono text-xs text-[#aebbc2]">STAFF</dt>
             <dd className="text-[#e4eaed]">Email and password. Owner, engineer, timekeeper.</dd>
             <dt className="font-mono text-xs text-[#aebbc2]">WORKERS</dt>
-            <dd className="text-[#e4eaed]">Mobile number and 6-digit PIN.</dd>
+            <dd className="text-[#e4eaed]">
+              Name and 6-digit PIN on the payslip page. Mobile number and PIN at the site kiosk.
+            </dd>
           </div>
         </dl>
       </section>
 
       <section className="flex items-start justify-center px-6 py-10 sm:px-10 lg:items-center lg:py-12">
         <div className="w-full max-w-md">
-          <nav aria-label="Sign-in type" className="flex gap-2 border-b border-line">
-            <Link
-              href="/login"
-              aria-current={mode === "staff" ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center border-b-2 px-3 text-[15px] font-semibold ${
-                mode === "staff" ? "border-accent text-ink" : "border-transparent text-ink-soft hover:text-ink"
-              }`}
-            >
-              Staff
-            </Link>
-            <Link
-              href="/login?as=worker"
-              aria-current={mode === "worker" ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center border-b-2 px-3 text-[15px] font-semibold ${
-                mode === "worker" ? "border-accent text-ink" : "border-transparent text-ink-soft hover:text-ink"
-              }`}
-            >
-              Worker
-            </Link>
-          </nav>
-
-          <div className="panel mt-6 p-5 sm:p-6">
-            <h2 className="font-display text-2xl font-semibold">
-              {mode === "staff" ? "Staff sign in" : "Worker sign in"}
-            </h2>
+          <div className="panel p-5 sm:p-6">
+            <h2 className="font-display text-2xl font-semibold">Staff sign in</h2>
             <p className="mt-1 mb-5 text-sm text-ink-soft">
-              {mode === "staff"
-                ? "For owners, engineers, supervisors, and timekeepers."
-                : "Check your own attendance, payslips, and cash advances."}
+              For owners, engineers, supervisors, and timekeepers.
             </p>
-            {mode === "staff" ? <StaffLoginForm /> : <WorkerLoginForm />}
+            <StaffLoginForm />
           </div>
           <p className="mt-4 text-sm text-ink-soft">
-            {mode === "staff" ? (
-              <>
-                Worker?{" "}
-                <Link href="/login?as=worker" className="font-semibold text-accent-dark underline">
-                  Sign in with mobile number and PIN
-                </Link>
-                .
-              </>
-            ) : (
-              <>
-                Staff?{" "}
-                <Link href="/login" className="font-semibold text-accent-dark underline">
-                  Sign in with work email
-                </Link>
-                .
-              </>
-            )}
+            Worker?{" "}
+            <Link href="/payslips" className="font-semibold text-accent-dark underline">
+              View your payslips with your name and PIN
+            </Link>
+            .
           </p>
         </div>
       </section>

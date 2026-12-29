@@ -9,7 +9,7 @@ import { createSession, destroyCurrentSession, getCurrentUser } from "@/lib/auth
 import { clearThrottle, getLockedUntil, recordFailure } from "@/lib/auth/throttle";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
-import { staffLoginSchema, workerLoginSchema } from "@/lib/validation";
+import { staffLoginSchema } from "@/lib/validation";
 
 function lockMessage(until: Date): string {
   const minutes = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60000));
@@ -55,47 +55,6 @@ export async function staffLogin(_prev: ActionResult | null, formData: FormData)
     });
     await createSession(user.id);
     redirect("/app");
-  });
-}
-
-export async function workerLogin(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  return runAction(async () => {
-    const input = parseInput(workerLoginSchema, formToObject(formData));
-    const key = `worker:${input.phone}`;
-    const lockedUntil = await getLockedUntil(key);
-    if (lockedUntil) {
-      return { ok: false, error: lockMessage(lockedUntil) };
-    }
-
-    const [user] = await db
-      .select({
-        id: users.id,
-        pinHash: users.pinHash,
-        isActive: users.isActive,
-      })
-      .from(users)
-      .where(and(eq(users.phone, input.phone), eq(users.role, "worker")))
-      .limit(1);
-
-    const valid = user ? await verifySecret(input.pin, user.pinHash) : false;
-    if (!user || !valid || !user.isActive) {
-      await recordFailure(key);
-      return { ok: false, error: "Mobile number or PIN is incorrect." };
-    }
-
-    await clearThrottle(key);
-    await db.transaction(async (tx) => {
-      await appendAudit(tx, {
-        actorUserId: user.id,
-        actorRole: "worker",
-        action: "auth.login",
-        entityType: "user",
-        entityId: user.id,
-        detail: { role: "worker" },
-      });
-    });
-    await createSession(user.id);
-    redirect("/me");
   });
 }
 

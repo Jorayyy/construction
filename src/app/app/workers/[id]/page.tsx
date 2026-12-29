@@ -226,7 +226,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                 PIN and access
               </h2>
               <p className="mt-1 mb-4 text-sm text-ink-soft">
-                Resetting the PIN signs the worker out everywhere.
+                Resetting the PIN changes it for kiosk punches and payslip lookup.
               </p>
               <ActionForm action={resetWorkerPin} submitLabel="Reset PIN" pendingLabel="Resetting..." className="flex flex-col gap-4">
                 <input type="hidden" name="workerId" value={worker.id} />
@@ -256,7 +256,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                   pendingLabel="Updating..."
                   confirmText={
                     worker.status === "active"
-                      ? "Deactivate this worker? They will be signed out and cannot be assigned to projects."
+                      ? "Deactivate this worker? They cannot punch, view payslips, or be assigned to projects."
                       : undefined
                   }
                   submitClassName={worker.status === "active" ? "btn btn-danger" : "btn btn-ink"}

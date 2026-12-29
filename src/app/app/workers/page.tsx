@@ -117,7 +117,7 @@ export default async function WorkersPage() {
               Add worker
             </h2>
             <p className="mt-1 mb-4 text-sm text-ink-soft">
-              The worker signs in with their mobile number and PIN.
+              The worker uses their mobile number and PIN at the site kiosk, and their name and PIN on the payslip page.
             </p>
             <ActionForm action={createWorker} submitLabel="Add worker" pendingLabel="Adding..." className="flex flex-col gap-4">
               <div>
@@ -196,7 +196,7 @@ export default async function WorkersPage() {
                   defaultValue={todayManila()}
                   className="field-input"
                 />
-                <span className="field-help">PIN and mobile number can be changed later on the worker page.</span>
+                <span className="field-help">The PIN works at the kiosk and on the payslip page. Details can be changed later on the worker page.</span>
               </div>
               <div>
                 <label htmlFor="worker-baseRate" className="field-label">

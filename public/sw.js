@@ -1,11 +1,16 @@
-const CACHE = "site-office-v1";
+const CACHE = "site-office-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
 });
 
 self.addEventListener("fetch", (event) => {
@@ -28,7 +33,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (req.mode === "navigate" && (url.pathname === "/kiosk" || url.pathname === "/me")) {
+  if (req.mode === "navigate" && url.pathname === "/kiosk") {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
         try {

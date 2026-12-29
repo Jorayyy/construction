@@ -70,7 +70,7 @@ export async function authorize(permission: Permission): Promise<SessionUser> {
 }
 
 export function homeFor(role: Role): string {
-  return role === "worker" ? "/me" : "/app";
+  return role === "worker" ? "/payslips" : "/app";
 }
 
 export async function requirePageUser(permission?: Permission): Promise<SessionUser> {

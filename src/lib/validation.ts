@@ -59,8 +59,8 @@ export const staffLoginSchema = z.object({
   password: z.string().min(1, "Password is required.").max(200),
 });
 
-export const workerLoginSchema = z.object({
-  phone: phoneField,
+export const payslipLookupSchema = z.object({
+  fullName: nameField("Full name"),
   pin: pinField,
 });
 

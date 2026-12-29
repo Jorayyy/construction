@@ -3,7 +3,6 @@ export type PunchPayload = {
   token?: string;
   phone?: string;
   pin?: string;
-  projectId?: string;
   selfie: string;
   latitude: number;
   longitude: number;
@@ -27,18 +26,6 @@ export type PunchResponse =
       distanceM?: number;
     }
   | { ok: false; error: string };
-
-export type QueuedPunch = {
-  clientId: string;
-  projectId: string;
-  selfie: string;
-  latitude: number;
-  longitude: number;
-  accuracyM?: number;
-  punchedAt: string;
-};
-
-const QUEUE_KEY = "site_punch_queue_v1";
 
 export function newClientId(): string {
   return crypto.randomUUID();
@@ -116,33 +103,4 @@ export function getPosition(): Promise<{ latitude: number; longitude: number; ac
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   });
-}
-
-export function readQueue(): QueuedPunch[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(QUEUE_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? (parsed as QueuedPunch[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeQueue(items: QueuedPunch[]): boolean {
-  try {
-    window.localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function enqueuePunch(item: QueuedPunch): boolean {
-  const rest = readQueue().filter((i) => i.clientId !== item.clientId);
-  return writeQueue([...rest, item]);
-}
-
-export function removeQueuedPunch(clientId: string): void {
-  writeQueue(readQueue().filter((i) => i.clientId !== clientId));
 }
