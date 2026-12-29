@@ -200,6 +200,23 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   />
                   <span className="field-help">Accept 25 to 5000 meters. Punches outside this radius are rejected.</span>
                 </div>
+                <div>
+                  <label htmlFor="p-onPrem" className="field-label">
+                    Onsite premium (₱ / day)
+                  </label>
+                  <input
+                    id="p-onPrem"
+                    name="onsitePremium"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    defaultValue={Number(project.onsitePremium)}
+                    required
+                    className="field-input font-mono"
+                  />
+                  <span className="field-help">Added to the worker&apos;s base rate on the weekly payroll sheet. Use 0 for offsite, 100 for onsite.</span>
+                </div>
               </ActionForm>
 
               <div className="mt-6 border-t border-line pt-4">
@@ -238,6 +255,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               <div>
                 <dt className="font-mono text-xs text-ink-soft">RADIUS</dt>
                 <dd className="font-mono">{project.geofenceRadiusM} m</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-xs text-ink-soft">ONSITE PREMIUM</dt>
+                <dd className="font-mono">{peso(project.onsitePremium)} / day</dd>
               </div>
               <p className="text-sm text-ink-soft sm:col-span-2">Only an owner or engineer can edit project details.</p>
             </dl>

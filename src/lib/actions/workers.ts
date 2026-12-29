@@ -34,6 +34,7 @@ export async function createWorker(_prev: ActionResult | null, formData: FormDat
       await tx.insert(workers).values({
         userId: user.id,
         workerCode: input.workerCode,
+        baseRate: input.baseRate.toFixed(2),
         trade: input.trade ?? "",
         dateHired: input.dateHired,
       });
@@ -43,7 +44,7 @@ export async function createWorker(_prev: ActionResult | null, formData: FormDat
         action: "worker.create",
         entityType: "worker",
         entityId: user.id,
-        detail: { workerCode: input.workerCode, fullName: input.fullName, phone: input.phone },
+        detail: { workerCode: input.workerCode, fullName: input.fullName, phone: input.phone, baseRate: input.baseRate.toFixed(2) },
       });
     });
 
@@ -64,6 +65,7 @@ export async function updateWorker(_prev: ActionResult | null, formData: FormDat
           fullName: users.fullName,
           phone: users.phone,
           workerCode: workers.workerCode,
+          baseRate: workers.baseRate,
           trade: workers.trade,
           dateHired: workers.dateHired,
           address: workers.address,
@@ -80,6 +82,7 @@ export async function updateWorker(_prev: ActionResult | null, formData: FormDat
         fullName: input.fullName,
         phone: input.phone,
         workerCode: input.workerCode,
+        baseRate: input.baseRate.toFixed(2),
         trade: input.trade ?? "",
         dateHired: input.dateHired,
         address: input.address,
@@ -102,6 +105,7 @@ export async function updateWorker(_prev: ActionResult | null, formData: FormDat
         .update(workers)
         .set({
           workerCode: next.workerCode,
+          baseRate: next.baseRate,
           trade: next.trade,
           dateHired: next.dateHired,
           address: next.address,

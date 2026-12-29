@@ -39,6 +39,7 @@ export async function createProject(_prev: ActionResult | null, formData: FormDa
           latitude: input.latitude,
           longitude: input.longitude,
           geofenceRadiusM: input.geofenceRadiusM,
+          onsitePremium: input.onsitePremium.toFixed(2),
           createdBy: actor.id,
         })
         .returning({ id: projects.id });
@@ -54,6 +55,7 @@ export async function createProject(_prev: ActionResult | null, formData: FormDa
           latitude: input.latitude,
           longitude: input.longitude,
           geofenceRadiusM: input.geofenceRadiusM,
+          onsitePremium: input.onsitePremium.toFixed(2),
         },
       });
       return project.id;
@@ -81,6 +83,7 @@ export async function updateProject(_prev: ActionResult | null, formData: FormDa
         latitude: input.latitude,
         longitude: input.longitude,
         geofenceRadiusM: input.geofenceRadiusM,
+        onsitePremium: input.onsitePremium.toFixed(2),
       };
       const changes: Record<string, { from: unknown; to: unknown }> = {};
       for (const key of Object.keys(next) as (keyof typeof next)[]) {

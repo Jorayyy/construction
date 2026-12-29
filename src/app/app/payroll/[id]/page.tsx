@@ -173,7 +173,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
             Payslips in this run
           </h2>
           <p className="text-sm text-ink-soft">
-            Days worked = days with a first clock-in and last clock-out. Hours = sum of those spans. Basic pay = days ×
+            Days worked = approved days with a first clock-in and last clock-out. Hours = sum of those spans. Basic pay = days ×
             daily rate snapshot.
           </p>
         </div>

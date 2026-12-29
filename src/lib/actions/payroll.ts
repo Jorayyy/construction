@@ -1,14 +1,15 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action";
 import { appendAudit } from "@/lib/audit";
 import { ActionError, authorize } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { payrollItems, payrollRuns, projects } from "@/lib/db/schema";
+import { payrollItems, payrollRuns, projects, weeklySheetEntries, workers } from "@/lib/db/schema";
 import { buildPayrollItems } from "@/lib/payroll-run";
-import { payrollRunActionSchema, payrollRunCreateSchema } from "@/lib/validation";
+import { payrollRunActionSchema, payrollRunCreateSchema, weeklySheetEntrySchema } from "@/lib/validation";
+import { weekStartOf } from "@/lib/weekly-sheet";
 
 function revalidatePayroll(runId?: string) {
   revalidatePath("/app/payroll");
@@ -162,5 +163,102 @@ export async function markPayrollPaid(_prev: ActionResult | null, formData: Form
 
     revalidatePayroll(input.runId);
     return { ok: true, message: "Marked as paid." };
+  });
+}
+
+export async function saveWeeklySheet(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("payroll.write");
+    const rawWeek = formData.get("weekStart");
+    if (
+      typeof rawWeek !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(rawWeek) ||
+      Number.isNaN(Date.parse(`${rawWeek}T00:00:00Z`))
+    ) {
+      throw new ActionError("Pick a valid week.");
+    }
+    const weekStart = weekStartOf(rawWeek);
+
+    const raw = new Map<string, { ot?: string; allowance?: string; deduction?: string; ca?: string }>();
+    for (const [key, value] of formData.entries()) {
+      if (typeof value !== "string") continue;
+      const match = /^(ot|allowance|deduction|ca):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(key);
+      if (!match) continue;
+      const fields = raw.get(match[2]) ?? {};
+      if (match[1] === "ot") fields.ot = value;
+      else if (match[1] === "allowance") fields.allowance = value;
+      else if (match[1] === "deduction") fields.deduction = value;
+      else fields.ca = value;
+      raw.set(match[2], fields);
+    }
+    if (raw.size === 0) throw new ActionError("No worker rows to save.");
+
+    const entries = [...raw.entries()].map(([workerId, fields]) => ({
+      workerId,
+      ...parseInput(weeklySheetEntrySchema, {
+        overtimeHours: fields.ot ?? "",
+        allowance: fields.allowance ?? "",
+        deduction: fields.deduction ?? "",
+        caLiquidation: fields.ca ?? "",
+      }),
+    }));
+
+    await db.transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: workers.userId })
+        .from(workers)
+        .where(inArray(workers.userId, entries.map((entry) => entry.workerId)));
+      if (existing.length !== entries.length) {
+        throw new ActionError("One of the workers on this sheet no longer exists.");
+      }
+
+      for (const entry of entries) {
+        const values = {
+          weekStart,
+          workerId: entry.workerId,
+          overtimeHours: entry.overtimeHours.toFixed(2),
+          allowance: entry.allowance.toFixed(2),
+          deduction: entry.deduction.toFixed(2),
+          caLiquidation: entry.caLiquidation.toFixed(2),
+          updatedBy: actor.id,
+        };
+        await tx
+          .insert(weeklySheetEntries)
+          .values(values)
+          .onConflictDoUpdate({
+            target: [weeklySheetEntries.weekStart, weeklySheetEntries.workerId],
+            set: {
+              overtimeHours: values.overtimeHours,
+              allowance: values.allowance,
+              deduction: values.deduction,
+              caLiquidation: values.caLiquidation,
+              updatedBy: actor.id,
+              updatedAt: new Date(),
+            },
+          });
+      }
+
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "payroll.weekly_sheet_save",
+        entityType: "weekly_sheet",
+        entityId: weekStart,
+        detail: {
+          weekStart,
+          workers: entries.length,
+          entries: entries.map((entry) => ({
+            workerId: entry.workerId,
+            overtimeHours: entry.overtimeHours.toFixed(2),
+            allowance: entry.allowance.toFixed(2),
+            deduction: entry.deduction.toFixed(2),
+            caLiquidation: entry.caLiquidation.toFixed(2),
+          })),
+        },
+      });
+    });
+
+    revalidatePath("/app/payroll/weekly");
+    return { ok: true, message: `Saved ${entries.length} worker row${entries.length === 1 ? "" : "s"} for the week.` };
   });
 }

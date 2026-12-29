@@ -66,13 +66,14 @@ export const workers = pgTable("workers", {
     .primaryKey()
     .references(() => users.id, { onDelete: "restrict" }),
   workerCode: text("worker_code").notNull().unique(),
+  baseRate: numeric("base_rate", { precision: 12, scale: 2 }).notNull().default("0"),
   trade: text("trade").notNull().default(""),
   dateHired: date("date_hired", { mode: "string" }),
   address: text("address"),
   emergencyContactName: text("emergency_contact_name"),
   emergencyContactPhone: text("emergency_contact_phone"),
   status: workerStatusEnum("status").notNull().default("active"),
-});
+}, (t) => [check("workers_base_rate_non_negative", sql`${t.baseRate} >= 0`)]);
 
 export const projects = pgTable(
   "projects",
@@ -85,6 +86,7 @@ export const projects = pgTable(
     latitude: doublePrecision("latitude").notNull(),
     longitude: doublePrecision("longitude").notNull(),
     geofenceRadiusM: integer("geofence_radius_m").notNull().default(150),
+    onsitePremium: numeric("onsite_premium", { precision: 12, scale: 2 }).notNull().default("0"),
     status: projectStatusEnum("status").notNull().default("active"),
     createdBy: uuid("created_by")
       .notNull()
@@ -97,6 +99,7 @@ export const projects = pgTable(
       "projects_geo_range",
       sql`${t.latitude} BETWEEN -90 AND 90 AND ${t.longitude} BETWEEN -180 AND 180 AND ${t.geofenceRadiusM} BETWEEN 25 AND 5000`,
     ),
+    check("projects_onsite_premium_non_negative", sql`${t.onsitePremium} >= 0`),
   ],
 );
 
@@ -296,6 +299,35 @@ export const payrollItems = pgTable(
   (t) => [
     uniqueIndex("payroll_items_run_worker_unique").on(t.runId, t.workerId),
     index("payroll_items_worker_idx").on(t.workerId),
+  ],
+);
+
+export const weeklySheetEntries = pgTable(
+  "weekly_sheet_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    workerId: uuid("worker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    overtimeHours: numeric("overtime_hours", { precision: 6, scale: 2 }).notNull(),
+    allowance: numeric("allowance", { precision: 12, scale: 2 }).notNull(),
+    deduction: numeric("deduction", { precision: 12, scale: 2 }).notNull(),
+    caLiquidation: numeric("ca_liquidation", { precision: 12, scale: 2 }).notNull(),
+    updatedBy: uuid("updated_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    check(
+      "weekly_sheet_entries_non_negative",
+      sql`${t.overtimeHours} >= 0 AND ${t.allowance} >= 0 AND ${t.deduction} >= 0 AND ${t.caLiquidation} >= 0`,
+    ),
+    uniqueIndex("weekly_sheet_entries_week_worker_unique").on(t.weekStart, t.workerId),
+    index("weekly_sheet_entries_week_idx").on(t.weekStart),
+    index("weekly_sheet_entries_worker_idx").on(t.workerId),
   ],
 );
 

@@ -59,12 +59,17 @@ export default async function PayrollPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="font-display text-3xl font-semibold">Payroll</h1>
-        <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
-          Payroll is computed from approved attendance punches and each project&apos;s line items. Drafts can be
-          recalculated; locked runs are permanent.
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold">Payroll</h1>
+          <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
+            Payroll runs cover one project using approved attendance and its line items. For the Sun-Sat multi-site
+            crew sheet, open the weekly sheet. Drafts can be recalculated; locked runs are permanent.
+          </p>
+        </div>
+        <Link href="/app/payroll/weekly" className="btn btn-ink">
+          Weekly sheet
+        </Link>
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">

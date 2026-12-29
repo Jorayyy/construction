@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, gte, isNull, lt, lte, or } from "drizzle-orm";
 import { manilaDateKey, manilaDayRange, round2, summarizeDay, type PunchLike } from "@/lib/attendance";
 import type { Tx } from "@/lib/db";
-import { attendancePunches, payComponents, payrollItems, projectAssignments, users, workers } from "@/lib/db/schema";
+import { attendancePunches, attendanceReviews, payComponents, payrollItems, projectAssignments, users, workers } from "@/lib/db/schema";
 import { computePayroll } from "@/lib/payroll";
 
 export async function buildPayrollItems(
@@ -62,6 +62,27 @@ export async function buildPayrollItems(
       ),
     );
 
+  const reviews = await tx
+    .select({
+      workerId: attendanceReviews.workerId,
+      workDate: attendanceReviews.workDate,
+      status: attendanceReviews.status,
+    })
+    .from(attendanceReviews)
+    .where(
+      and(
+        eq(attendanceReviews.projectId, input.projectId),
+        gte(attendanceReviews.workDate, input.periodStart),
+        lte(attendanceReviews.workDate, input.periodEnd),
+      ),
+    )
+    .orderBy(asc(attendanceReviews.createdAt), asc(attendanceReviews.id));
+
+  const latestReview = new Map<string, "approved" | "flagged">();
+  for (const review of reviews) {
+    latestReview.set(`${review.workerId}:${review.workDate}`, review.status);
+  }
+
   const byWorkerDay = new Map<string, Map<string, PunchLike[]>>();
   for (const punch of punches) {
     const day = manilaDateKey(punch.punchedAt);
@@ -80,6 +101,7 @@ export async function buildPayrollItems(
     let daysWorked = 0;
     let hoursWorked = 0;
     for (const [day, list] of days) {
+      if (latestReview.get(`${assignment.workerId}:${day}`) !== "approved") continue;
       const summary = summarizeDay(day, list);
       if (summary && summary.firstIn && summary.lastOut && summary.hours > 0) {
         daysWorked += 1;

@@ -184,6 +184,24 @@ export default async function ProjectsPage() {
                   Right-click the site gate in Google Maps to copy coordinates. Radius accepts 25 to 5000 m.
                 </span>
               </div>
+              <div>
+                <label htmlFor="project-onPrem" className="field-label">
+                  Onsite premium (₱ / day)
+                </label>
+                <input
+                  id="project-onPrem"
+                  name="onsitePremium"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  required
+                  defaultValue={0}
+                  className="field-input font-mono"
+                  autoComplete="off"
+                />
+                <span className="field-help">Added to the worker&apos;s base rate on the weekly payroll sheet. Use 0 for offsite, 100 for onsite.</span>
+              </div>
             </ActionForm>
           </section>
         ) : null}

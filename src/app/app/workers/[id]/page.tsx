@@ -40,6 +40,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
       role: users.role,
       isActive: users.isActive,
       workerCode: workers.workerCode,
+      baseRate: workers.baseRate,
       trade: workers.trade,
       dateHired: workers.dateHired,
       address: workers.address,
@@ -136,6 +137,23 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                   </div>
                 </div>
                 <div>
+                  <label htmlFor="edit-baseRate" className="field-label">
+                    Base daily rate
+                  </label>
+                  <input
+                    id="edit-baseRate"
+                    name="baseRate"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    required
+                    defaultValue={Number(worker.baseRate)}
+                    className="field-input font-mono"
+                  />
+                  <span className="field-help">The weekly sheet adds the project&apos;s onsite premium to this rate.</span>
+                </div>
+                <div>
                   <label htmlFor="edit-address" className="field-label">
                     Address <span className="font-normal">(optional)</span>
                   </label>
@@ -177,6 +195,10 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                 <div>
                   <dt className="font-mono text-xs text-ink-soft">TRADE</dt>
                   <dd>{worker.trade || "Not set"}</dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-xs text-ink-soft">BASE DAILY RATE</dt>
+                  <dd className="font-mono">{peso(worker.baseRate)}</dd>
                 </div>
                 <div>
                   <dt className="font-mono text-xs text-ink-soft">DATE HIRED</dt>

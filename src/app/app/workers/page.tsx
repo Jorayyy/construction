@@ -198,6 +198,23 @@ export default async function WorkersPage() {
                 />
                 <span className="field-help">PIN and mobile number can be changed later on the worker page.</span>
               </div>
+              <div>
+                <label htmlFor="worker-baseRate" className="field-label">
+                  Base daily rate
+                </label>
+                <input
+                  id="worker-baseRate"
+                  name="baseRate"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  required
+                  className="field-input font-mono"
+                  placeholder="650"
+                />
+                <span className="field-help">The weekly sheet adds each project&apos;s onsite premium to this rate.</span>
+              </div>
             </ActionForm>
           </section>
         ) : null}

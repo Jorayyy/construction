@@ -69,6 +69,7 @@ export const workerCreateSchema = z.object({
   phone: phoneField,
   pin: pinField,
   workerCode: codeField("Worker code"),
+  baseRate: numberField("Base daily rate", { min: 0, max: 100000 }),
   trade: optionalText(100),
   dateHired: z.union([dateField("Date hired"), z.literal("")]).transform((v) => (v === "" ? null : v)),
 });
@@ -78,6 +79,7 @@ export const workerUpdateSchema = z.object({
   fullName: nameField("Full name"),
   phone: phoneField,
   workerCode: codeField("Worker code"),
+  baseRate: numberField("Base daily rate", { min: 0, max: 100000 }),
   trade: optionalText(100),
   dateHired: z.union([dateField("Date hired"), z.literal("")]).transform((v) => (v === "" ? null : v)),
   address: optionalText(200),
@@ -107,6 +109,7 @@ export const projectCreateSchema = z.object({
   latitude: numberField("Latitude", { min: -90, max: 90 }),
   longitude: numberField("Longitude", { min: -180, max: 180 }),
   geofenceRadiusM: numberField("Geofence radius", { min: 25, max: 5000, integer: true }),
+  onsitePremium: numberField("Onsite premium", { min: 0, max: 100000 }),
 });
 
 export const projectUpdateSchema = projectCreateSchema.and(z.object({ projectId: z.uuid("Invalid project.") }));
@@ -201,6 +204,13 @@ export const payrollRunCreateSchema = z
 
 export const payrollRunActionSchema = z.object({
   runId: z.uuid("Invalid payroll run."),
+});
+
+export const weeklySheetEntrySchema = z.object({
+  overtimeHours: numberField("Overtime hours", { min: 0, max: 744 }),
+  allowance: numberField("Allowance", { min: 0, max: 1000000 }),
+  deduction: numberField("Deduction", { min: 0, max: 1000000 }),
+  caLiquidation: numberField("CA / Liquidation", { min: 0, max: 1000000 }),
 });
 
 export const idSchema = z.uuid();

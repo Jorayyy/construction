@@ -127,6 +127,7 @@ describe("validation", () => {
       phone: "+63 917 123 4567",
       pin: "246810",
       workerCode: "w-001",
+      baseRate: "650",
       trade: "Mason",
       dateHired: "2026-01-15",
     });
@@ -139,7 +140,7 @@ describe("validation", () => {
   });
 
   it("bounds project coordinates and geofence radius", () => {
-    const base = { code: "PRJ-1", name: "Site A", client: "", locationText: "" };
+    const base = { code: "PRJ-1", name: "Site A", client: "", locationText: "", onsitePremium: "0" };
     expect(projectCreateSchema.safeParse({ ...base, latitude: "11.24", longitude: "125.0", geofenceRadiusM: "150" }).success).toBe(true);
     expect(projectCreateSchema.safeParse({ ...base, latitude: "95", longitude: "125.0", geofenceRadiusM: "150" }).success).toBe(false);
     expect(projectCreateSchema.safeParse({ ...base, latitude: "11.24", longitude: "125.0", geofenceRadiusM: "10" }).success).toBe(false);
