@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { PayLineList } from "@/components/pay-lines";
-import { lockPayrollRun, markPayrollPaid, recalculatePayrollRun } from "@/lib/actions/payroll";
+import { deletePayrollRun, lockPayrollRun, markPayrollPaid, recalculatePayrollRun } from "@/lib/actions/payroll";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { payrollItems, payrollRuns, projects } from "@/lib/db/schema";
@@ -64,8 +64,8 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/app/payroll" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
-          Back to payroll
+        <Link href="/app/payroll/weekly" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
+          Back to weekly sheet
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="font-display text-3xl font-semibold">
@@ -122,6 +122,17 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
                   pendingLabel="Recalculating..."
                   submitClassName="btn"
                   confirmText="Replace the draft items with fresh calculations from current attendance?"
+                >
+                  <input type="hidden" name="runId" value={run.id} />
+                </ActionForm>
+              ) : null}
+              {canWrite ? (
+                <ActionForm
+                  action={deletePayrollRun}
+                  submitLabel="Delete draft"
+                  pendingLabel="Deleting..."
+                  submitClassName="btn btn-danger"
+                  confirmText="Delete this draft payroll run? This cannot be undone."
                 >
                   <input type="hidden" name="runId" value={run.id} />
                 </ActionForm>

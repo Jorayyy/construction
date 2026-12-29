@@ -11,9 +11,15 @@ import { can } from "@/lib/rbac";
 export const metadata: Metadata = { title: "Projects" };
 export const instant = false;
 
-export default async function ProjectsPage() {
+export default async function ProjectsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string | string[] }>;
+}) {
   const user = await requirePageUser("projects.read");
   const canWrite = can(user.role, "projects.write");
+  const sp = await searchParams;
+  const showAll = (Array.isArray(sp.show) ? sp.show[0] : sp.show) === "all";
 
   const [rows, assignmentCounts] = await Promise.all([
     db
@@ -39,15 +45,27 @@ export default async function ProjectsPage() {
 
   const counts = new Map(assignmentCounts.map((r) => [r.projectId, Number(r.value)]));
   const activeCount = rows.filter((r) => r.status === "active").length;
+  const archivedCount = rows.length - activeCount;
+  const visibleRows = showAll ? rows : rows.filter((r) => r.status === "active");
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold">Projects</h1>
-          <p className="mt-1 font-mono text-sm text-ink-soft">
-            {activeCount} active / {rows.length} total
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <p className="font-mono text-sm text-ink-soft">
+              {activeCount} active / {rows.length} total
+            </p>
+            {archivedCount > 0 ? (
+              <Link
+                href={showAll ? "/app/projects" : "/app/projects?show=all"}
+                className="text-sm font-semibold text-accent-dark underline"
+              >
+                {showAll ? "Hide archived" : `Show archived (${archivedCount})`}
+              </Link>
+            ) : null}
+          </div>
         </div>
         {canWrite ? (
           <a href="#add-project" className="btn btn-primary">
@@ -61,18 +79,29 @@ export default async function ProjectsPage() {
           <h2 id="project-list-heading" className="sr-only">
             Project list
           </h2>
-          {rows.length === 0 ? (
+          {visibleRows.length === 0 ? (
             <div className="panel p-5">
-              <p className="font-semibold">No projects yet.</p>
-              <p className="mt-1 text-[15px] text-ink-soft">
-                {canWrite
-                  ? "Add the first site with its map pin and geofence radius. Attendance punches are checked against that fence."
-                  : "An owner or engineer adds projects. They will appear here."}
-              </p>
+              {rows.length === 0 ? (
+                <>
+                  <p className="font-semibold">No projects yet.</p>
+                  <p className="mt-1 text-[15px] text-ink-soft">
+                    {canWrite
+                      ? "Add the first site with its map pin and geofence radius. Attendance punches are checked against that fence."
+                      : "An owner or engineer adds projects. They will appear here."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold">No active projects.</p>
+                  <p className="mt-1 text-[15px] text-ink-soft">
+                    Use &ldquo;Show archived&rdquo; above to see archived projects.
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             <ul className="panel divide-y divide-line">
-              {rows.map((project) => (
+              {visibleRows.map((project) => (
                 <li key={project.id}>
                   <Link
                     href={`/app/projects/${project.id}`}

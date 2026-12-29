@@ -6,13 +6,25 @@ import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action"
 import { appendAudit } from "@/lib/audit";
 import { ActionError, authorize } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { payComponents, projectAssignments, projects, users, workers } from "@/lib/db/schema";
+import {
+  attendancePunches,
+  attendanceReviews,
+  devices,
+  payComponents,
+  payrollRuns,
+  projectAssignments,
+  projects,
+  users,
+  workers,
+} from "@/lib/db/schema";
 import {
   assignmentCreateSchema,
+  assignmentDeleteSchema,
   assignmentEndSchema,
   payComponentCreateSchema,
   payComponentToggleSchema,
   projectCreateSchema,
+  projectDeleteSchema,
   projectStatusSchema,
   projectUpdateSchema,
 } from "@/lib/validation";
@@ -144,6 +156,48 @@ export async function setProjectStatus(_prev: ActionResult | null, formData: For
   });
 }
 
+export async function deleteProject(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("projects.write");
+    const input = parseInput(projectDeleteSchema, formToObject(formData));
+
+    await db.transaction(async (tx) => {
+      const [target] = await tx
+        .select({ id: projects.id, code: projects.code, name: projects.name })
+        .from(projects)
+        .where(eq(projects.id, input.projectId))
+        .limit(1);
+      if (!target) throw new ActionError("Project not found.");
+
+      const references = [
+        await tx.select({ id: projectAssignments.id }).from(projectAssignments).where(eq(projectAssignments.projectId, target.id)).limit(1),
+        await tx.select({ id: payComponents.id }).from(payComponents).where(eq(payComponents.projectId, target.id)).limit(1),
+        await tx.select({ id: devices.id }).from(devices).where(eq(devices.projectId, target.id)).limit(1),
+        await tx.select({ id: attendancePunches.id }).from(attendancePunches).where(eq(attendancePunches.projectId, target.id)).limit(1),
+        await tx.select({ id: attendanceReviews.id }).from(attendanceReviews).where(eq(attendanceReviews.projectId, target.id)).limit(1),
+        await tx.select({ id: payrollRuns.id }).from(payrollRuns).where(eq(payrollRuns.projectId, target.id)).limit(1),
+      ];
+      if (references.some((rows) => rows.length > 0)) {
+        throw new ActionError("This project has assignments, kiosk devices, attendance, line items, or payroll history and can't be deleted. Archive it instead.");
+      }
+
+      await tx.delete(projects).where(eq(projects.id, target.id));
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "project.delete",
+        entityType: "project",
+        entityId: target.id,
+        detail: { code: target.code, name: target.name },
+      });
+    });
+
+    revalidatePath("/app/projects");
+    revalidatePath("/app");
+    return { ok: true, message: "Project deleted." };
+  });
+}
+
 export async function createAssignment(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   return runAction(async () => {
     const actor = await authorize("assignments.write");
@@ -238,6 +292,49 @@ export async function endAssignment(_prev: ActionResult | null, formData: FormDa
     revalidateProject(projectId);
     revalidatePath("/app/workers");
     return { ok: true, message: "Assignment ended." };
+  });
+}
+
+export async function deleteAssignment(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("assignments.write");
+    const input = parseInput(assignmentDeleteSchema, formToObject(formData));
+
+    let projectId = "";
+    let workerId = "";
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select()
+        .from(projectAssignments)
+        .where(eq(projectAssignments.id, input.assignmentId))
+        .limit(1)
+        .for("update");
+      if (!current) throw new ActionError("Assignment not found.");
+      if (!current.endDate) throw new ActionError("End this assignment before deleting it.");
+      projectId = current.projectId;
+      workerId = current.workerId;
+
+      await tx.delete(projectAssignments).where(eq(projectAssignments.id, current.id));
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "assignment.delete",
+        entityType: "project_assignment",
+        entityId: current.id,
+        detail: {
+          projectId: current.projectId,
+          workerId: current.workerId,
+          dailyRate: current.dailyRate,
+          startDate: current.startDate,
+          endDate: current.endDate,
+        },
+      });
+    });
+
+    revalidateProject(projectId);
+    revalidatePath(`/app/workers/${workerId}`);
+    revalidatePath("/app/workers");
+    return { ok: true, message: "Assignment deleted." };
   });
 }
 

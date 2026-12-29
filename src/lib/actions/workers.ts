@@ -7,9 +7,20 @@ import { appendAudit } from "@/lib/audit";
 import { hashSecret } from "@/lib/auth/crypto";
 import { ActionError, authorize } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { sessions, users, workers } from "@/lib/db/schema";
+import {
+  attendancePunches,
+  attendanceReviews,
+  auditLog,
+  payrollItems,
+  projectAssignments,
+  sessions,
+  users,
+  weeklySheetEntries,
+  workers,
+} from "@/lib/db/schema";
 import {
   workerCreateSchema,
+  workerDeleteSchema,
   workerPinSchema,
   workerStatusSchema,
   workerUpdateSchema,
@@ -197,5 +208,50 @@ export async function setWorkerStatus(_prev: ActionResult | null, formData: Form
     revalidatePath(`/app/workers/${input.workerId}`);
     revalidatePath("/app");
     return { ok: true, message: isActive ? "Worker reactivated." : "Worker deactivated." };
+  });
+}
+
+export async function deleteWorker(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("workers.write");
+    const input = parseInput(workerDeleteSchema, formToObject(formData));
+
+    await db.transaction(async (tx) => {
+      const [target] = await tx
+        .select({ id: users.id, fullName: users.fullName, workerCode: workers.workerCode })
+        .from(workers)
+        .innerJoin(users, eq(users.id, workers.userId))
+        .where(eq(workers.userId, input.workerId))
+        .limit(1);
+      if (!target) throw new ActionError("Worker not found.");
+
+      const references = [
+        await tx.select({ id: projectAssignments.id }).from(projectAssignments).where(eq(projectAssignments.workerId, target.id)).limit(1),
+        await tx.select({ id: attendancePunches.id }).from(attendancePunches).where(eq(attendancePunches.workerId, target.id)).limit(1),
+        await tx.select({ id: attendanceReviews.id }).from(attendanceReviews).where(eq(attendanceReviews.workerId, target.id)).limit(1),
+        await tx.select({ id: payrollItems.id }).from(payrollItems).where(eq(payrollItems.workerId, target.id)).limit(1),
+        await tx.select({ id: weeklySheetEntries.id }).from(weeklySheetEntries).where(eq(weeklySheetEntries.workerId, target.id)).limit(1),
+        await tx.select({ id: auditLog.seq }).from(auditLog).where(eq(auditLog.actorUserId, target.id)).limit(1),
+      ];
+      if (references.some((rows) => rows.length > 0)) {
+        throw new ActionError("This worker has records in the ledger, attendance, assignments, or payroll and can't be deleted. Deactivate the worker instead.");
+      }
+
+      await tx.delete(sessions).where(eq(sessions.userId, target.id));
+      await tx.delete(workers).where(eq(workers.userId, target.id));
+      await tx.delete(users).where(eq(users.id, target.id));
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "worker.delete",
+        entityType: "worker",
+        entityId: target.id,
+        detail: { workerCode: target.workerCode, fullName: target.fullName },
+      });
+    });
+
+    revalidatePath("/app/workers");
+    revalidatePath("/app");
+    return { ok: true, message: "Worker deleted." };
   });
 }

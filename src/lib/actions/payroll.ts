@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq, inArray } from "drizzle-orm";
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action";
 import { appendAudit } from "@/lib/audit";
@@ -163,6 +164,33 @@ export async function markPayrollPaid(_prev: ActionResult | null, formData: Form
 
     revalidatePayroll(input.runId);
     return { ok: true, message: "Marked as paid." };
+  });
+}
+
+export async function deletePayrollRun(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("payroll.write");
+    const input = parseInput(payrollRunActionSchema, formToObject(formData));
+
+    await db.transaction(async (tx) => {
+      const [run] = await tx.select().from(payrollRuns).where(eq(payrollRuns.id, input.runId)).limit(1).for("update");
+      if (!run) throw new ActionError("Payroll run not found.");
+      if (run.status !== "draft") throw new ActionError("Only draft payroll runs can be deleted.");
+
+      await tx.delete(payrollItems).where(eq(payrollItems.runId, run.id));
+      await tx.delete(payrollRuns).where(eq(payrollRuns.id, run.id));
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "payroll.delete",
+        entityType: "payroll_run",
+        entityId: run.id,
+        detail: { projectId: run.projectId, periodStart: run.periodStart, periodEnd: run.periodEnd, status: run.status },
+      });
+    });
+
+    revalidatePayroll(input.runId);
+    redirect("/app/payroll/weekly");
   });
 }
 

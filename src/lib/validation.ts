@@ -101,6 +101,10 @@ export const workerStatusSchema = z.object({
   status: z.enum(["active", "inactive"]),
 });
 
+export const workerDeleteSchema = z.object({
+  workerId: z.uuid("Invalid worker."),
+});
+
 export const projectCreateSchema = z.object({
   code: codeField("Project code"),
   name: nameField("Project name"),
@@ -119,6 +123,10 @@ export const projectStatusSchema = z.object({
   status: z.enum(["active", "archived"]),
 });
 
+export const projectDeleteSchema = z.object({
+  projectId: z.uuid("Invalid project."),
+});
+
 export const assignmentCreateSchema = z.object({
   projectId: z.uuid("Invalid project."),
   workerId: z.uuid("Pick a worker."),
@@ -129,6 +137,10 @@ export const assignmentCreateSchema = z.object({
 export const assignmentEndSchema = z.object({
   assignmentId: z.uuid("Invalid assignment."),
   endDate: dateField("End date"),
+});
+
+export const assignmentDeleteSchema = z.object({
+  assignmentId: z.uuid("Invalid assignment."),
 });
 
 export const payComponentCreateSchema = z.object({

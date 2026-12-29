@@ -3,9 +3,12 @@ import { asc, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { AssignmentRateFields } from "@/components/assignment-rate-fields";
 import {
   createAssignment,
   createPayComponent,
+  deleteAssignment,
+  deleteProject,
   endAssignment,
   setPayComponentActive,
   setProjectStatus,
@@ -53,6 +56,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
   const canWrite = can(user.role, "projects.write");
+  const canAssign = can(user.role, "assignments.write");
 
   const [project] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
   if (!project) notFound();
@@ -83,6 +87,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         id: users.id,
         fullName: users.fullName,
         workerCode: workers.workerCode,
+        baseRate: workers.baseRate,
       })
       .from(workers)
       .innerJoin(users, eq(users.id, workers.userId))
@@ -234,6 +239,20 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   <input type="hidden" name="projectId" value={project.id} />
                   <input type="hidden" name="status" value={projectActive ? "archived" : "active"} />
                 </ActionForm>
+                <div className="mt-4 border-t border-line pt-4">
+                  <ActionForm
+                    action={deleteProject}
+                    submitLabel="Delete project"
+                    pendingLabel="Deleting..."
+                    submitClassName="btn btn-danger"
+                    confirmText="Delete this project? Only possible if it has no assignments, kiosk devices, attendance, line items, or payroll history."
+                  >
+                    <input type="hidden" name="projectId" value={project.id} />
+                  </ActionForm>
+                  <p className="mt-2 text-sm text-ink-soft">
+                    Projects with any records can only be archived.
+                  </p>
+                </div>
               </div>
             </>
           ) : (
@@ -342,43 +361,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 ) : (
                   <ActionForm action={createAssignment} submitLabel="Assign worker" pendingLabel="Assigning..." className="mt-2 flex flex-col gap-3">
                     <input type="hidden" name="projectId" value={project.id} />
-                    <div>
-                      <label htmlFor="assign-worker" className="field-label">
-                        Worker
-                      </label>
-                      <select id="assign-worker" name="workerId" required className="field-input" defaultValue="">
-                        <option value="" disabled>
-                          Pick a worker
-                        </option>
-                        {eligibleWorkers.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.workerCode} · {w.fullName}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label htmlFor="assign-rate" className="field-label">
-                          Daily rate (PHP)
-                        </label>
-                        <input
-                          id="assign-rate"
-                          name="dailyRate"
-                          inputMode="decimal"
-                          required
-                          className="field-input font-mono"
-                          placeholder="645.00"
-                          autoComplete="off"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="assign-start" className="field-label">
-                          Start date
-                        </label>
-                        <input id="assign-start" name="startDate" type="date" defaultValue={today} required className="field-input" />
-                      </div>
-                    </div>
+                    <AssignmentRateFields
+                      defaultStartDate={today}
+                      workers={eligibleWorkers.map((w) => ({
+                        id: w.id,
+                        label: `${w.workerCode} · ${w.fullName}`,
+                        baseRate: w.baseRate,
+                      }))}
+                    />
                   </ActionForm>
                 )}
               </div>
@@ -389,15 +379,28 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 <h3 className="font-display text-lg font-semibold">Ended assignments</h3>
                 <ul className="mt-2 divide-y divide-line text-sm">
                   {endedAssignments.map((a) => (
-                    <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                    <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                       <span>
                         <Link href={`/app/workers/${a.workerId}`} className="font-semibold text-accent-dark underline">
                           {a.workerName}
                         </Link>{" "}
                         <span className="font-mono text-xs text-ink-soft">{a.workerCode}</span>
                       </span>
-                      <span className="font-mono text-xs text-ink-soft">
-                        {formatDate(a.startDate)} to {a.endDate ? formatDate(a.endDate) : ""}
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs text-ink-soft">
+                          {formatDate(a.startDate)} to {a.endDate ? formatDate(a.endDate) : ""}
+                        </span>
+                        {canAssign ? (
+                          <ActionForm
+                            action={deleteAssignment}
+                            submitLabel="Delete"
+                            pendingLabel="Deleting..."
+                            submitClassName="btn btn-danger px-3"
+                            confirmText={`Delete this ended assignment for ${a.workerName}?`}
+                          >
+                            <input type="hidden" name="assignmentId" value={a.id} />
+                          </ActionForm>
+                        ) : null}
                       </span>
                     </li>
                   ))}

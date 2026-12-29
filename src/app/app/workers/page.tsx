@@ -5,16 +5,22 @@ import { ActionForm } from "@/components/action-form";
 import { createWorker } from "@/lib/actions/workers";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { projectAssignments, users, workers } from "@/lib/db/schema";
+import { projectAssignments, projects, users, workers } from "@/lib/db/schema";
 import { can } from "@/lib/rbac";
 import { todayManila } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Workers" };
 export const instant = false;
 
-export default async function WorkersPage() {
+export default async function WorkersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string | string[] }>;
+}) {
   const user = await requirePageUser("workers.read");
   const canWrite = can(user.role, "workers.write");
+  const sp = await searchParams;
+  const showAll = (Array.isArray(sp.show) ? sp.show[0] : sp.show) === "all";
 
   const [rows, openAssignments] = await Promise.all([
     db
@@ -30,25 +36,43 @@ export default async function WorkersPage() {
       .innerJoin(users, eq(users.id, workers.userId))
       .orderBy(asc(workers.workerCode)),
     db
-      .select({ workerId: projectAssignments.workerId })
+      .select({ workerId: projectAssignments.workerId, projectName: projects.name })
       .from(projectAssignments)
-      .where(isNull(projectAssignments.endDate)),
+      .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
+      .where(isNull(projectAssignments.endDate))
+      .orderBy(asc(projects.name)),
   ]);
 
   const openCounts = new Map<string, number>();
+  const openSites = new Map<string, string[]>();
   for (const row of openAssignments) {
     openCounts.set(row.workerId, (openCounts.get(row.workerId) ?? 0) + 1);
+    const sites = openSites.get(row.workerId) ?? [];
+    sites.push(row.projectName);
+    openSites.set(row.workerId, sites);
   }
   const activeCount = rows.filter((r) => r.status === "active").length;
+  const inactiveCount = rows.length - activeCount;
+  const visibleRows = showAll ? rows : rows.filter((r) => r.status === "active");
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold">Workers</h1>
-          <p className="mt-1 font-mono text-sm text-ink-soft">
-            {activeCount} active / {rows.length} total
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <p className="font-mono text-sm text-ink-soft">
+              {activeCount} active / {rows.length} total
+            </p>
+            {inactiveCount > 0 ? (
+              <Link
+                href={showAll ? "/app/workers" : "/app/workers?show=all"}
+                className="text-sm font-semibold text-accent-dark underline"
+              >
+                {showAll ? "Hide inactive" : `Show inactive (${inactiveCount})`}
+              </Link>
+            ) : null}
+          </div>
         </div>
         {canWrite ? (
           <a href="#add-worker" className="btn btn-primary">
@@ -62,19 +86,31 @@ export default async function WorkersPage() {
           <h2 id="roster-heading" className="sr-only">
             Worker roster
           </h2>
-          {rows.length === 0 ? (
+          {visibleRows.length === 0 ? (
             <div className="panel p-5">
-              <p className="font-semibold">No workers on the roster yet.</p>
-              <p className="mt-1 text-[15px] text-ink-soft">
-                {canWrite
-                  ? "Use the Add worker form to register the first worker and set their 6-digit PIN."
-                  : "An owner or engineer adds workers. Their records will appear here."}
-              </p>
+              {rows.length === 0 ? (
+                <>
+                  <p className="font-semibold">No workers on the roster yet.</p>
+                  <p className="mt-1 text-[15px] text-ink-soft">
+                    {canWrite
+                      ? "Use the Add worker form to register the first worker and set their 6-digit PIN."
+                      : "An owner or engineer adds workers. Their records will appear here."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold">No active workers.</p>
+                  <p className="mt-1 text-[15px] text-ink-soft">
+                    Use &ldquo;Show inactive&rdquo; above to see deactivated workers.
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             <ul className="panel divide-y divide-line">
-              {rows.map((worker) => {
+              {visibleRows.map((worker) => {
                 const open = openCounts.get(worker.id) ?? 0;
+                const activeSites = openSites.get(worker.id) ?? [];
                 return (
                   <li key={worker.id}>
                     <Link
@@ -90,6 +126,9 @@ export default async function WorkersPage() {
                         </p>
                         <p className="text-sm text-ink-soft">
                           {worker.trade || "Trade not set"} · {worker.phone}
+                        </p>
+                        <p className="text-sm text-ink-soft">
+                          {activeSites.length > 0 ? `Active now: ${activeSites.join(", ")}` : "No active site"}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
@@ -213,7 +252,9 @@ export default async function WorkersPage() {
                   className="field-input font-mono"
                   placeholder="650"
                 />
-                <span className="field-help">The weekly sheet adds each project&apos;s onsite premium to this rate.</span>
+                <span className="field-help">
+                  Used on the weekly sheet, plus each project&apos;s onsite premium. Project assignments have their own daily rate.
+                </span>
               </div>
             </ActionForm>
           </section>

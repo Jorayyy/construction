@@ -3,7 +3,8 @@ import { asc, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
-import { resetWorkerPin, setWorkerStatus, updateWorker } from "@/lib/actions/workers";
+import { deleteAssignment } from "@/lib/actions/projects";
+import { deleteWorker, resetWorkerPin, setWorkerStatus, updateWorker } from "@/lib/actions/workers";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { projectAssignments, projects, users, workers } from "@/lib/db/schema";
@@ -31,6 +32,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
   const canWrite = can(user.role, "workers.write");
+  const canAssign = can(user.role, "assignments.write");
 
   const [worker] = await db
     .select({
@@ -151,7 +153,9 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                     defaultValue={Number(worker.baseRate)}
                     className="field-input font-mono"
                   />
-                  <span className="field-help">The weekly sheet adds the project&apos;s onsite premium to this rate.</span>
+                  <span className="field-help">
+                    Used on the weekly sheet, plus each project&apos;s onsite premium. Project assignments have their own daily rate.
+                  </span>
                 </div>
                 <div>
                   <label htmlFor="edit-address" className="field-label">
@@ -264,6 +268,20 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                   <input type="hidden" name="workerId" value={worker.id} />
                   <input type="hidden" name="status" value={worker.status === "active" ? "inactive" : "active"} />
                 </ActionForm>
+                <div className="mt-4 border-t border-line pt-4">
+                  <ActionForm
+                    action={deleteWorker}
+                    submitLabel="Delete worker"
+                    pendingLabel="Deleting..."
+                    submitClassName="btn btn-danger"
+                    confirmText="Delete this worker? Only possible if the worker has no attendance, assignments, payroll, or ledger history."
+                  >
+                    <input type="hidden" name="workerId" value={worker.id} />
+                  </ActionForm>
+                  <p className="mt-2 text-sm text-ink-soft">
+                    Workers with any records can only be deactivated.
+                  </p>
+                </div>
               </div>
             </section>
           ) : null}
@@ -275,6 +293,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
               <h2 id="assignments-heading" className="font-display text-xl font-semibold">
                 Project assignments
               </h2>
+              <p className="mt-1 text-sm text-ink-soft">Open assignments are the worker&apos;s current site until ended.</p>
             </div>
             {openAssignments.length === 0 ? (
               <p className="px-4 py-5 text-[15px] text-ink-soft">
@@ -289,9 +308,14 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                 {openAssignments.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                     <div>
-                      <Link href={`/app/projects/${a.projectId}`} className="font-semibold text-accent-dark underline">
-                        {a.projectName}
-                      </Link>
+                      <p className="flex flex-wrap items-center gap-2">
+                        <Link href={`/app/projects/${a.projectId}`} className="font-semibold text-accent-dark underline">
+                          {a.projectName}
+                        </Link>
+                        <span className="status-chip" data-tone="ok">
+                          Active now
+                        </span>
+                      </p>
                       <p className="font-mono text-xs text-ink-soft">
                         {a.projectCode} · since {formatDate(a.startDate)}
                       </p>
@@ -319,7 +343,20 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                         {formatDate(a.startDate)} to {a.endDate ? formatDate(a.endDate) : ""}
                       </p>
                     </div>
-                    <p className="font-mono text-sm text-ink-soft">{peso(a.dailyRate)} / day</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-sm text-ink-soft">{peso(a.dailyRate)} / day</p>
+                      {canAssign ? (
+                        <ActionForm
+                          action={deleteAssignment}
+                          submitLabel="Delete"
+                          pendingLabel="Deleting..."
+                          submitClassName="btn btn-danger px-3"
+                          confirmText={`Delete this ended assignment for ${a.projectName}?`}
+                        >
+                          <input type="hidden" name="assignmentId" value={a.id} />
+                        </ActionForm>
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ul>

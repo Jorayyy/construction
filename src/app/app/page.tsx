@@ -97,11 +97,11 @@ export default async function DashboardPage() {
             <li className="flex gap-3">
               <span className="font-mono text-sm text-ink-soft">04</span>
               <p>
-                Crew punch on the kiosk or their own phone. Review{" "}
+                Crew punch on the paired kiosk tablet. Review{" "}
                 <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
                   Attendance
                 </Link>{" "}
-                and prepare payroll drafts.
+                and prepare the weekly payroll sheet.
               </p>
             </li>
           </ol>

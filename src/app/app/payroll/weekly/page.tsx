@@ -200,10 +200,7 @@ export default async function WeeklyPayrollSheetPage({
   return (
     <div className="flex flex-col gap-6 print:gap-0">
       <header className="print:hidden">
-        <Link href="/app/payroll" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
-          Back to payroll runs
-        </Link>
-        <h1 className="mt-1 font-display text-3xl font-semibold">Weekly payroll sheet</h1>
+        <h1 className="font-display text-3xl font-semibold">Weekly payroll sheet</h1>
         <p className="mt-1 max-w-3xl text-[15px] text-ink-soft">
           Sun–Sat crew sheet for approved attendance. Rate = worker base daily rate + project onsite premium. Overtime
           rate = base ÷ 8. Allowance and deduction default from active project line items and can be edited per worker.
