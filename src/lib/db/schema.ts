@@ -189,7 +189,10 @@ export const devices = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
     createdAt,
   },
-  (t) => [index("devices_project_idx").on(t.projectId)],
+  (t) => [
+    index("devices_project_idx").on(t.projectId),
+    uniqueIndex("devices_active_project_unique").on(t.projectId).where(sql`${t.isActive} = true`),
+  ],
 );
 
 export const attendancePunches = pgTable(

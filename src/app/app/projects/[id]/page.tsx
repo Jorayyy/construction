@@ -130,6 +130,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   ]);
 
   const today = todayManila();
+  const activeDevice = projectDevices.find((d) => d.isActive);
   const openAssignments = assignments.filter((a) => !a.endDate);
   const endedAssignments = assignments.filter((a) => a.endDate);
   const openWorkerIds = new Set(openAssignments.map((a) => a.workerId));
@@ -587,9 +588,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           <section aria-labelledby="devices-heading" className="panel">
             <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
               <h2 id="devices-heading" className="font-display text-lg font-semibold">
-                Kiosk devices
+                Kiosk
               </h2>
-              <span className="font-mono text-xs text-ink-soft">{projectDevices.length}</span>
+              <span className="flex items-center gap-3">
+                {canManageDevices ? (
+                  <Link href="/kiosk" target="_blank" rel="noreferrer" className="text-xs font-semibold text-accent-dark underline">
+                    Open kiosk page
+                  </Link>
+                ) : null}
+                <span className="font-mono text-xs text-ink-soft">
+                  {projectDevices.filter((d) => d.isActive).length} active / {projectDevices.length} total
+                </span>
+              </span>
             </div>
             {projectDevices.length === 0 ? (
               <p className="px-4 py-4 text-sm text-ink-soft">
@@ -627,33 +637,40 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               </ul>
             )}
             {canManageDevices ? (
-              <details className="group border-t border-line">
-                <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
-                  Pair a kiosk
-                  <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Open</span>
-                  <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
-                </summary>
-                <div className="border-t border-line px-4 py-4">
-                  <ActionForm action={createDevice} submitLabel="Create kiosk link" pendingLabel="Creating..." className="flex flex-col gap-3">
-                    <input type="hidden" name="projectId" value={project.id} />
-                    <div>
-                      <label htmlFor="dev-label" className="field-label">
-                        Device label
-                      </label>
-                      <input
-                        id="dev-label"
-                        name="label"
-                        required
-                        minLength={2}
-                        maxLength={60}
-                        className="field-input"
-                        placeholder="Gate tablet, timekeeper iPad"
-                        autoComplete="off"
-                      />
-                    </div>
-                  </ActionForm>
-                </div>
-              </details>
+              activeDevice ? (
+                <p className="border-t border-line px-4 py-3 text-xs text-ink-soft">
+                  One active kiosk per project. Revoke the current kiosk to pair a new one.
+                </p>
+              ) : (
+                <details className="group border-t border-line">
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
+                    Pair a kiosk
+                    <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Open</span>
+                    <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
+                  </summary>
+                  <div className="border-t border-line px-4 py-4">
+                    <ActionForm action={createDevice} submitLabel="Create kiosk link" pendingLabel="Creating..." className="flex flex-col gap-3">
+                      <input type="hidden" name="projectId" value={project.id} />
+                      <div>
+                        <label htmlFor="dev-label" className="field-label">
+                          Device label
+                        </label>
+                        <input
+                          id="dev-label"
+                          name="label"
+                          required
+                          minLength={2}
+                          maxLength={60}
+                          className="field-input"
+                          placeholder="Gate tablet, timekeeper iPad"
+                          autoComplete="off"
+                        />
+                      </div>
+                    </ActionForm>
+                    <p className="mt-2 text-xs text-ink-soft">One kiosk per project. The link is shown once.</p>
+                  </div>
+                </details>
+              )
             ) : null}
           </section>
         </div>

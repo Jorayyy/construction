@@ -50,6 +50,13 @@
       "when": 1798562789431,
       "tag": "0006_cheerful_rictor",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798564589321,
+      "tag": "0007_abnormal_rumiko_fujikawa",
+      "breakpoints": true
     }
   ]
 }

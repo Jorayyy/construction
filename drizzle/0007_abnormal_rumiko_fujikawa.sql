@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "devices_active_project_unique" ON "devices" USING btree ("project_id") WHERE "devices"."is_active" = true;

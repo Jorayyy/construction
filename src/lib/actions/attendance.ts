@@ -38,6 +38,15 @@ export async function createDevice(_prev: ActionResult | null, formData: FormDat
         .limit(1);
       if (!project) throw new ActionError("Project not found.");
 
+      const [activeDevice] = await tx
+        .select({ id: devices.id })
+        .from(devices)
+        .where(and(eq(devices.projectId, input.projectId), eq(devices.isActive, true)))
+        .limit(1);
+      if (activeDevice) {
+        throw new ActionError("This project already has an active kiosk. Revoke it before pairing a new one.");
+      }
+
       const [device] = await tx
         .insert(devices)
         .values({
