@@ -7,17 +7,7 @@ import { appendAudit } from "@/lib/audit";
 import { hashSecret } from "@/lib/auth/crypto";
 import { ActionError, authorize } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import {
-  attendancePunches,
-  attendanceReviews,
-  auditLog,
-  payrollItems,
-  projectAssignments,
-  sessions,
-  users,
-  weeklySheetEntries,
-  workers,
-} from "@/lib/db/schema";
+import { sessions, users, workers } from "@/lib/db/schema";
 import {
   workerCreateSchema,
   workerDeleteSchema,
@@ -218,40 +208,34 @@ export async function deleteWorker(_prev: ActionResult | null, formData: FormDat
 
     await db.transaction(async (tx) => {
       const [target] = await tx
-        .select({ id: users.id, fullName: users.fullName, workerCode: workers.workerCode })
+        .select({ id: users.id, fullName: users.fullName, workerCode: workers.workerCode, status: workers.status })
         .from(workers)
         .innerJoin(users, eq(users.id, workers.userId))
-        .where(eq(workers.userId, input.workerId))
+        .where(and(eq(workers.userId, input.workerId), isNull(workers.deletedAt)))
         .limit(1);
       if (!target) throw new ActionError("Worker not found.");
-
-      const references = [
-        await tx.select({ id: attendancePunches.id }).from(attendancePunches).where(eq(attendancePunches.workerId, target.id)).limit(1),
-        await tx.select({ id: attendanceReviews.id }).from(attendanceReviews).where(eq(attendanceReviews.workerId, target.id)).limit(1),
-        await tx.select({ id: payrollItems.id }).from(payrollItems).where(eq(payrollItems.workerId, target.id)).limit(1),
-        await tx.select({ id: weeklySheetEntries.id }).from(weeklySheetEntries).where(eq(weeklySheetEntries.workerId, target.id)).limit(1),
-        await tx.select({ id: auditLog.seq }).from(auditLog).where(eq(auditLog.actorUserId, target.id)).limit(1),
-      ];
-      if (references.some((rows) => rows.length > 0)) {
-        throw new ActionError("This worker has attendance, payroll, or ledger history and can't be deleted. Deactivate the worker instead.");
+      if (target.status !== "inactive") {
+        throw new ActionError("Deactivate this worker first, then delete them.");
       }
 
-      await tx.delete(projectAssignments).where(eq(projectAssignments.workerId, target.id));
-      await tx.delete(sessions).where(eq(sessions.userId, target.id));
-      await tx.delete(workers).where(eq(workers.userId, target.id));
-      await tx.delete(users).where(eq(users.id, target.id));
+      await tx.update(workers).set({ deletedAt: new Date() }).where(eq(workers.userId, target.id));
+      await tx.update(users).set({ isActive: false, updatedAt: new Date() }).where(eq(users.id, target.id));
+      await tx
+        .update(sessions)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(sessions.userId, target.id), isNull(sessions.revokedAt)));
       await appendAudit(tx, {
         actorUserId: actor.id,
         actorRole: actor.role,
         action: "worker.delete",
         entityType: "worker",
         entityId: target.id,
-        detail: { workerCode: target.workerCode, fullName: target.fullName },
+        detail: { workerCode: target.workerCode, fullName: target.fullName, mode: "hidden", historyKept: true },
       });
     });
 
     revalidatePath("/app/workers");
     revalidatePath("/app");
-    return { ok: true, message: "Worker deleted." };
+    return { ok: true, message: "Worker removed from the roster. Records stay intact." };
   });
 }

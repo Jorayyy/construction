@@ -1,22 +1,12 @@
 "use server";
 
-import { and, count, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action";
 import { appendAudit } from "@/lib/audit";
 import { ActionError, authorize } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import {
-  attendancePunches,
-  attendanceReviews,
-  devices,
-  payComponents,
-  payrollRuns,
-  projectAssignments,
-  projects,
-  users,
-  workers,
-} from "@/lib/db/schema";
+import { payComponents, projectAssignments, projects, users, workers } from "@/lib/db/schema";
 import {
   assignmentCreateSchema,
   assignmentDeleteSchema,
@@ -164,7 +154,6 @@ export async function deleteProject(_prev: ActionResult | null, formData: FormDa
   return runAction(async () => {
     const actor = await authorize("projects.write");
     const input = parseInput(projectDeleteSchema, formToObject(formData));
-    let keptHistory = false;
 
     await db.transaction(async (tx) => {
       const [target] = await tx
@@ -173,64 +162,28 @@ export async function deleteProject(_prev: ActionResult | null, formData: FormDa
         .where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt)))
         .limit(1);
       if (!target) throw new ActionError("Project not found.");
-
-      const deviceIds = (
-        await tx.select({ id: devices.id }).from(devices).where(eq(devices.projectId, target.id))
-      ).map((row) => row.id);
-      const punchFilter = deviceIds.length
-        ? or(eq(attendancePunches.projectId, target.id), inArray(attendancePunches.deviceId, deviceIds))
-        : eq(attendancePunches.projectId, target.id);
-      const references = [
-        await tx.select({ id: attendancePunches.id }).from(attendancePunches).where(punchFilter).limit(1),
-        await tx.select({ id: attendanceReviews.id }).from(attendanceReviews).where(eq(attendanceReviews.projectId, target.id)).limit(1),
-        await tx.select({ id: payrollRuns.id }).from(payrollRuns).where(eq(payrollRuns.projectId, target.id)).limit(1),
-      ];
-      const hidden = references.some((rows) => rows.length > 0);
-
-      if (hidden) {
-        keptHistory = true;
-        if (target.status !== "archived") {
-          throw new ActionError("Archive this project first. Archived projects with history can then be deleted from the list while keeping their attendance and payroll records.");
-        }
-        await tx
-          .update(projects)
-          .set({ deletedAt: new Date(), updatedAt: new Date() })
-          .where(eq(projects.id, target.id));
-        await appendAudit(tx, {
-          actorUserId: actor.id,
-          actorRole: actor.role,
-          action: "project.delete",
-          entityType: "project",
-          entityId: target.id,
-          detail: { code: target.code, name: target.name, mode: "hidden", historyKept: true },
-        });
-      } else {
-        const [assignmentCount] = await tx
-          .select({ value: count() })
-          .from(projectAssignments)
-          .where(eq(projectAssignments.projectId, target.id));
-        await tx.delete(projectAssignments).where(eq(projectAssignments.projectId, target.id));
-        await tx.delete(payComponents).where(eq(payComponents.projectId, target.id));
-        await tx.delete(devices).where(eq(devices.projectId, target.id));
-        await tx.delete(projects).where(eq(projects.id, target.id));
-        await appendAudit(tx, {
-          actorUserId: actor.id,
-          actorRole: actor.role,
-          action: "project.delete",
-          entityType: "project",
-          entityId: target.id,
-          detail: { code: target.code, name: target.name, assignmentsDeleted: Number(assignmentCount?.value ?? 0) },
-        });
+      if (target.status !== "archived") {
+        throw new ActionError("Archive this project first, then delete it.");
       }
+
+      await tx
+        .update(projects)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .where(eq(projects.id, target.id));
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "project.delete",
+        entityType: "project",
+        entityId: target.id,
+        detail: { code: target.code, name: target.name, mode: "hidden", historyKept: true },
+      });
     });
 
     revalidatePath("/app/projects");
     revalidatePath("/app/attendance");
     revalidatePath("/app");
-    return {
-      ok: true,
-      message: keptHistory ? "Project removed from the list. Past attendance and payroll records stay intact." : "Project deleted.",
-    };
+    return { ok: true, message: "Project removed from the list. Records stay intact." };
   });
 }
 
@@ -252,7 +205,7 @@ export async function createAssignment(_prev: ActionResult | null, formData: For
         .select({ id: workers.userId, status: workers.status })
         .from(workers)
         .innerJoin(users, eq(users.id, workers.userId))
-        .where(eq(workers.userId, input.workerId))
+        .where(and(eq(workers.userId, input.workerId), isNull(workers.deletedAt)))
         .limit(1);
       if (!worker) throw new ActionError("Worker not found.");
       if (worker.status !== "active") throw new ActionError("Inactive workers cannot be assigned.");

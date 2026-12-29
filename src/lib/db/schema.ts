@@ -73,6 +73,7 @@ export const workers = pgTable("workers", {
   emergencyContactName: text("emergency_contact_name"),
   emergencyContactPhone: text("emergency_contact_phone"),
   status: workerStatusEnum("status").notNull().default("active"),
+  deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "date" }),
 }, (t) => [check("workers_base_rate_non_negative", sql`${t.baseRate} >= 0`)]);
 
 export const projects = pgTable(

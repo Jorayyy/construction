@@ -118,7 +118,7 @@ export async function createManualPunch(_prev: ActionResult | null, formData: Fo
         .select({ id: workers.userId })
         .from(workers)
         .innerJoin(users, eq(users.id, workers.userId))
-        .where(eq(workers.userId, input.workerId))
+        .where(and(eq(workers.userId, input.workerId), isNull(workers.deletedAt)))
         .limit(1);
       if (!worker) throw new ActionError("Worker not found.");
 

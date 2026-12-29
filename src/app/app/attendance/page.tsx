@@ -44,7 +44,7 @@ export default async function AttendancePage({
       .select({ id: users.id, fullName: users.fullName, workerCode: workers.workerCode })
       .from(workers)
       .innerJoin(users, eq(users.id, workers.userId))
-      .where(eq(workers.status, "active"))
+      .where(and(eq(workers.status, "active"), isNull(workers.deletedAt)))
       .orderBy(asc(workers.workerCode)),
     db
       .select({

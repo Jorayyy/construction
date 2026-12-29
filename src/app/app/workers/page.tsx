@@ -34,6 +34,7 @@ export default async function WorkersPage({
       })
       .from(workers)
       .innerJoin(users, eq(users.id, workers.userId))
+      .where(isNull(workers.deletedAt))
       .orderBy(asc(workers.workerCode)),
     db
       .select({ workerId: projectAssignments.workerId, projectName: projects.name })
@@ -148,7 +149,7 @@ export default async function WorkersPage({
                           submitLabel="Delete"
                           pendingLabel="Deleting..."
                           submitClassName="btn btn-danger px-3"
-                          confirmText={`Delete inactive worker ${worker.workerCode} ${worker.fullName}? Assignments and the worker login are removed. Workers with attendance or payroll history are protected.`}
+                          confirmText={`Delete inactive worker ${worker.workerCode} ${worker.fullName}? They are removed from the roster while attendance and payroll history stay intact.`}
                         >
                           <input type="hidden" name="workerId" value={worker.id} />
                         </ActionForm>

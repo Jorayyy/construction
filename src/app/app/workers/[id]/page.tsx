@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     .select({ fullName: users.fullName })
     .from(workers)
     .innerJoin(users, eq(users.id, workers.userId))
-    .where(eq(workers.userId, id))
+    .where(and(eq(workers.userId, id), isNull(workers.deletedAt)))
     .limit(1);
   return { title: row?.fullName ?? "Worker" };
 }
@@ -52,7 +52,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
     })
     .from(workers)
     .innerJoin(users, eq(users.id, workers.userId))
-    .where(eq(workers.userId, id))
+    .where(and(eq(workers.userId, id), isNull(workers.deletedAt)))
     .limit(1);
 
   if (!worker || worker.role !== "worker") notFound();
@@ -274,12 +274,12 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                     submitLabel="Delete worker"
                     pendingLabel="Deleting..."
                     submitClassName="btn btn-danger"
-                    confirmText="Delete this worker? Only possible if the worker has no attendance, assignments, payroll, or ledger history."
+                    confirmText="Delete this inactive worker? They are removed from the roster while attendance and payroll history stay intact."
                   >
                     <input type="hidden" name="workerId" value={worker.id} />
                   </ActionForm>
                   <p className="mt-2 text-sm text-ink-soft">
-                    Workers with any records can only be deactivated.
+                    Deactivate a worker first, then delete. Deleting removes them from the roster while keeping records.
                   </p>
                 </div>
               </div>
