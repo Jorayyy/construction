@@ -35,6 +35,7 @@ export default async function ProjectsPage({
         status: projects.status,
       })
       .from(projects)
+      .where(isNull(projects.deletedAt))
       .orderBy(asc(projects.status), asc(projects.code)),
     db
       .select({ projectId: projectAssignments.projectId, value: count() })
@@ -130,7 +131,7 @@ export default async function ProjectsPage({
                         submitLabel="Delete"
                         pendingLabel="Deleting..."
                         submitClassName="btn btn-danger px-3"
-                        confirmText={`Delete archived project ${project.code} ${project.name}? Assignments, kiosk pairing, and line items are removed. Projects with attendance or payroll history are protected.`}
+                        confirmText={`Delete archived project ${project.code} ${project.name}? It is removed from project lists. Past attendance and payroll records stay intact.`}
                       >
                         <input type="hidden" name="projectId" value={project.id} />
                       </ActionForm>

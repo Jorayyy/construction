@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt } from "drizzle-orm";
 import Image from "next/image";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
@@ -38,6 +38,7 @@ export default async function AttendancePage({
     db
       .select({ id: projects.id, code: projects.code, name: projects.name, status: projects.status })
       .from(projects)
+      .where(isNull(projects.deletedAt))
       .orderBy(asc(projects.name)),
     db
       .select({ id: users.id, fullName: users.fullName, workerCode: workers.workerCode })

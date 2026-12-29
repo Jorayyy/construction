@@ -31,7 +31,11 @@ export async function createDevice(_prev: ActionResult | null, formData: FormDat
 
     const token = newSessionToken();
     await db.transaction(async (tx) => {
-      const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, input.projectId)).limit(1);
+      const [project] = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt)))
+        .limit(1);
       if (!project) throw new ActionError("Project not found.");
 
       const [device] = await tx
@@ -117,6 +121,13 @@ export async function createManualPunch(_prev: ActionResult | null, formData: Fo
         .where(eq(workers.userId, input.workerId))
         .limit(1);
       if (!worker) throw new ActionError("Worker not found.");
+
+      const [project] = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt)))
+        .limit(1);
+      if (!project) throw new ActionError("Project not found.");
 
       const [assignment] = await tx
         .select({ id: projectAssignments.id })

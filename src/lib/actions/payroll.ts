@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action";
@@ -28,7 +28,7 @@ export async function createPayrollRun(_prev: ActionResult | null, formData: For
       const [project] = await tx
         .select({ id: projects.id })
         .from(projects)
-        .where(eq(projects.id, input.projectId))
+        .where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt)))
         .limit(1);
       if (!project) throw new ActionError("Project not found.");
 

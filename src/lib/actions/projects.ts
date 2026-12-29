@@ -1,6 +1,6 @@
 "use server";
 
-import { count, eq, inArray, or } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action";
 import { appendAudit } from "@/lib/audit";
@@ -84,7 +84,11 @@ export async function updateProject(_prev: ActionResult | null, formData: FormDa
     const input = parseInput(projectUpdateSchema, formToObject(formData));
 
     await db.transaction(async (tx) => {
-      const [current] = await tx.select().from(projects).where(eq(projects.id, input.projectId)).limit(1);
+      const [current] = await tx
+        .select()
+        .from(projects)
+        .where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt)))
+        .limit(1);
       if (!current) throw new ActionError("Project not found.");
 
       const next = {
@@ -133,7 +137,7 @@ export async function setProjectStatus(_prev: ActionResult | null, formData: For
       const [current] = await tx
         .select({ id: projects.id, status: projects.status })
         .from(projects)
-        .where(eq(projects.id, input.projectId))
+        .where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt)))
         .limit(1);
       if (!current) throw new ActionError("Project not found.");
       if (current.status === input.status) return;
@@ -160,12 +164,13 @@ export async function deleteProject(_prev: ActionResult | null, formData: FormDa
   return runAction(async () => {
     const actor = await authorize("projects.write");
     const input = parseInput(projectDeleteSchema, formToObject(formData));
+    let keptHistory = false;
 
     await db.transaction(async (tx) => {
       const [target] = await tx
-        .select({ id: projects.id, code: projects.code, name: projects.name })
+        .select({ id: projects.id, code: projects.code, name: projects.name, status: projects.status })
         .from(projects)
-        .where(eq(projects.id, input.projectId))
+        .where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt)))
         .limit(1);
       if (!target) throw new ActionError("Project not found.");
 
@@ -180,31 +185,52 @@ export async function deleteProject(_prev: ActionResult | null, formData: FormDa
         await tx.select({ id: attendanceReviews.id }).from(attendanceReviews).where(eq(attendanceReviews.projectId, target.id)).limit(1),
         await tx.select({ id: payrollRuns.id }).from(payrollRuns).where(eq(payrollRuns.projectId, target.id)).limit(1),
       ];
-      if (references.some((rows) => rows.length > 0)) {
-        throw new ActionError("This project has attendance or payroll history and can't be deleted. Archive it instead.");
-      }
+      const hidden = references.some((rows) => rows.length > 0);
 
-      const [assignmentCount] = await tx
-        .select({ value: count() })
-        .from(projectAssignments)
-        .where(eq(projectAssignments.projectId, target.id));
-      await tx.delete(projectAssignments).where(eq(projectAssignments.projectId, target.id));
-      await tx.delete(payComponents).where(eq(payComponents.projectId, target.id));
-      await tx.delete(devices).where(eq(devices.projectId, target.id));
-      await tx.delete(projects).where(eq(projects.id, target.id));
-      await appendAudit(tx, {
-        actorUserId: actor.id,
-        actorRole: actor.role,
-        action: "project.delete",
-        entityType: "project",
-        entityId: target.id,
-        detail: { code: target.code, name: target.name, assignmentsDeleted: Number(assignmentCount?.value ?? 0) },
-      });
+      if (hidden) {
+        keptHistory = true;
+        if (target.status !== "archived") {
+          throw new ActionError("Archive this project first. Archived projects with history can then be deleted from the list while keeping their attendance and payroll records.");
+        }
+        await tx
+          .update(projects)
+          .set({ deletedAt: new Date(), updatedAt: new Date() })
+          .where(eq(projects.id, target.id));
+        await appendAudit(tx, {
+          actorUserId: actor.id,
+          actorRole: actor.role,
+          action: "project.delete",
+          entityType: "project",
+          entityId: target.id,
+          detail: { code: target.code, name: target.name, mode: "hidden", historyKept: true },
+        });
+      } else {
+        const [assignmentCount] = await tx
+          .select({ value: count() })
+          .from(projectAssignments)
+          .where(eq(projectAssignments.projectId, target.id));
+        await tx.delete(projectAssignments).where(eq(projectAssignments.projectId, target.id));
+        await tx.delete(payComponents).where(eq(payComponents.projectId, target.id));
+        await tx.delete(devices).where(eq(devices.projectId, target.id));
+        await tx.delete(projects).where(eq(projects.id, target.id));
+        await appendAudit(tx, {
+          actorUserId: actor.id,
+          actorRole: actor.role,
+          action: "project.delete",
+          entityType: "project",
+          entityId: target.id,
+          detail: { code: target.code, name: target.name, assignmentsDeleted: Number(assignmentCount?.value ?? 0) },
+        });
+      }
     });
 
     revalidatePath("/app/projects");
+    revalidatePath("/app/attendance");
     revalidatePath("/app");
-    return { ok: true, message: "Project deleted." };
+    return {
+      ok: true,
+      message: keptHistory ? "Project removed from the list. Past attendance and payroll records stay intact." : "Project deleted.",
+    };
   });
 }
 
@@ -217,7 +243,7 @@ export async function createAssignment(_prev: ActionResult | null, formData: For
       const [project] = await tx
         .select({ id: projects.id, status: projects.status })
         .from(projects)
-        .where(eq(projects.id, input.projectId))
+        .where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt)))
         .limit(1);
       if (!project) throw new ActionError("Project not found.");
       if (project.status !== "active") throw new ActionError("Archived projects cannot take new assignments.");
@@ -360,7 +386,7 @@ export async function createPayComponent(_prev: ActionResult | null, formData: F
       const [project] = await tx
         .select({ id: projects.id })
         .from(projects)
-        .where(eq(projects.id, input.projectId))
+        .where(and(eq(projects.id, input.projectId), isNull(projects.deletedAt)))
         .limit(1);
       if (!project) throw new ActionError("Project not found.");
       const [component] = await tx

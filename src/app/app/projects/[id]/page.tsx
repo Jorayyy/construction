@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
@@ -29,7 +29,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   if (!UUID_RE.test(id)) return { title: "Project" };
-  const [row] = await db.select({ name: projects.name }).from(projects).where(eq(projects.id, id)).limit(1);
+  const [row] = await db
+    .select({ name: projects.name })
+    .from(projects)
+    .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
+    .limit(1);
   return { title: row?.name ?? "Project" };
 }
 
@@ -58,7 +62,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const canWrite = can(user.role, "projects.write");
   const canAssign = can(user.role, "assignments.write");
 
-  const [project] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
+    .limit(1);
   if (!project) notFound();
 
   const [assignments, components, allActiveWorkers, projectDevices] = await Promise.all([
@@ -245,12 +253,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     submitLabel="Delete project"
                     pendingLabel="Deleting..."
                     submitClassName="btn btn-danger"
-                    confirmText="Delete this project? Only possible if it has no assignments, kiosk devices, attendance, line items, or payroll history."
+                    confirmText="Delete this project? Archived projects are removed from lists while past attendance and payroll records stay intact."
                   >
                     <input type="hidden" name="projectId" value={project.id} />
                   </ActionForm>
                   <p className="mt-2 text-sm text-ink-soft">
-                    Projects with any records can only be archived.
+                    Projects with attendance or payroll history must be archived first. Deleting an archived project
+                    hides it from lists and keeps its records.
                   </p>
                 </div>
               </div>

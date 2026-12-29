@@ -88,6 +88,7 @@ export const projects = pgTable(
     geofenceRadiusM: integer("geofence_radius_m").notNull().default(150),
     onsitePremium: numeric("onsite_premium", { precision: 12, scale: 2 }).notNull().default("0"),
     status: projectStatusEnum("status").notNull().default("active"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "date" }),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),

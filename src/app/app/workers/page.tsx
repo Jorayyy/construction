@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { createWorker, deleteWorker } from "@/lib/actions/workers";
@@ -39,7 +39,7 @@ export default async function WorkersPage({
       .select({ workerId: projectAssignments.workerId, projectName: projects.name })
       .from(projectAssignments)
       .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
-      .where(isNull(projectAssignments.endDate))
+      .where(and(isNull(projectAssignments.endDate), isNull(projects.deletedAt)))
       .orderBy(asc(projects.name)),
   ]);
 
