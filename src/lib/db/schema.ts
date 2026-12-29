@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { PayLine } from "../payroll";
 import {
   bigint,
   bigserial,
@@ -29,6 +30,10 @@ export const calcMethodEnum = pgEnum("calc_method", [
   "percent_of_basic",
   "manual",
 ]);
+export const punchKindEnum = pgEnum("punch_kind", ["clock_in", "clock_out"]);
+export const punchSourceEnum = pgEnum("punch_source", ["kiosk", "phone", "manual"]);
+export const reviewStatusEnum = pgEnum("review_status", ["approved", "flagged"]);
+export const payrollStatusEnum = pgEnum("payroll_status", ["draft", "locked", "paid"]);
 
 const createdAt = timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const updatedAt = timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
@@ -151,6 +156,146 @@ export const payComponents = pgTable(
     ),
     uniqueIndex("pay_components_project_name_unique").on(t.projectId, t.name),
     index("pay_components_project_idx").on(t.projectId),
+  ],
+);
+
+export const devices = pgTable(
+  "devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "restrict" }),
+    label: text("label").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
+    createdAt,
+  },
+  (t) => [index("devices_project_idx").on(t.projectId)],
+);
+
+export const attendancePunches = pgTable(
+  "attendance_punches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: uuid("client_id").notNull().unique(),
+    workerId: uuid("worker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "restrict" }),
+    deviceId: uuid("device_id").references(() => devices.id, { onDelete: "restrict" }),
+    kind: punchKindEnum("kind").notNull(),
+    source: punchSourceEnum("source").notNull(),
+    punchedAt: timestamp("punched_at", { withTimezone: true, mode: "date" }).notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    accuracyM: doublePrecision("accuracy_m"),
+    distanceM: doublePrecision("distance_m"),
+    withinGeofence: boolean("within_geofence"),
+    selfie: text("selfie"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "restrict" }),
+    createdAt,
+  },
+  (t) => [
+    check(
+      "punches_source_shape",
+      sql`(${t.source} = 'manual' AND ${t.withinGeofence} IS NULL AND ${t.note} IS NOT NULL AND ${t.latitude} IS NULL AND ${t.longitude} IS NULL)
+        OR (${t.source} <> 'manual' AND ${t.withinGeofence} IS NOT NULL AND ${t.latitude} IS NOT NULL AND ${t.longitude} IS NOT NULL AND ${t.selfie} IS NOT NULL)`,
+    ),
+    check(
+      "punches_geo_range",
+      sql`${t.latitude} IS NULL OR (${t.latitude} BETWEEN -90 AND 90 AND ${t.longitude} BETWEEN -180 AND 180)`,
+    ),
+    check("punches_selfie_size", sql`${t.selfie} IS NULL OR length(${t.selfie}) <= 400000`),
+    index("punches_worker_day_idx").on(t.workerId, t.punchedAt),
+    index("punches_project_day_idx").on(t.projectId, t.punchedAt),
+  ],
+);
+
+export const attendanceReviews = pgTable(
+  "attendance_reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workerId: uuid("worker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "restrict" }),
+    workDate: date("work_date", { mode: "string" }).notNull(),
+    status: reviewStatusEnum("status").notNull(),
+    note: text("note"),
+    reviewedBy: uuid("reviewed_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt,
+  },
+  (t) => [
+    index("reviews_day_idx").on(t.workDate),
+    index("reviews_worker_day_idx").on(t.workerId, t.workDate),
+  ],
+);
+
+export const payrollRuns = pgTable(
+  "payroll_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "restrict" }),
+    periodStart: date("period_start", { mode: "string" }).notNull(),
+    periodEnd: date("period_end", { mode: "string" }).notNull(),
+    status: payrollStatusEnum("status").notNull().default("draft"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt,
+    lockedAt: timestamp("locked_at", { withTimezone: true, mode: "date" }),
+    lockedBy: uuid("locked_by").references(() => users.id, { onDelete: "restrict" }),
+    paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
+    paidBy: uuid("paid_by").references(() => users.id, { onDelete: "restrict" }),
+  },
+  (t) => [
+    check("payroll_runs_period_order", sql`${t.periodEnd} >= ${t.periodStart}`),
+    uniqueIndex("payroll_runs_project_period_unique").on(t.projectId, t.periodStart, t.periodEnd),
+    index("payroll_runs_project_idx").on(t.projectId),
+  ],
+);
+
+export const payrollItems = pgTable(
+  "payroll_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => payrollRuns.id, { onDelete: "restrict" }),
+    workerId: uuid("worker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    workerName: text("worker_name").notNull(),
+    workerCode: text("worker_code").notNull(),
+    dailyRate: numeric("daily_rate", { precision: 12, scale: 2 }).notNull(),
+    daysWorked: numeric("days_worked", { precision: 6, scale: 2 }).notNull(),
+    hoursWorked: numeric("hours_worked", { precision: 7, scale: 2 }).notNull(),
+    basicPay: numeric("basic_pay", { precision: 12, scale: 2 }).notNull(),
+    lines: jsonb("lines").$type<PayLine[]>().notNull().default(sql`'[]'::jsonb`),
+    grossPay: numeric("gross_pay", { precision: 12, scale: 2 }).notNull(),
+    totalDeductions: numeric("total_deductions", { precision: 12, scale: 2 }).notNull(),
+    netPay: numeric("net_pay", { precision: 12, scale: 2 }).notNull(),
+    createdAt,
+  },
+  (t) => [
+    uniqueIndex("payroll_items_run_worker_unique").on(t.runId, t.workerId),
+    index("payroll_items_worker_idx").on(t.workerId),
   ],
 );
 

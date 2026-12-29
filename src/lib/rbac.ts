@@ -11,6 +11,12 @@ const PERMISSIONS = {
   "projects.write": ["owner", "engineer"],
   "assignments.write": ["owner", "engineer"],
   "pay_components.write": ["owner", "engineer"],
+  "attendance.read": ["owner", "engineer", "timekeeper"],
+  "attendance.adjust": ["owner", "engineer", "timekeeper"],
+  "devices.manage": ["owner", "engineer"],
+  "payroll.read": ["owner", "engineer"],
+  "payroll.write": ["owner", "engineer"],
+  "payroll.lock": ["owner"],
   "users.manage": ["owner"],
   "audit.read": ["owner", "engineer"],
 } as const satisfies Record<string, readonly Role[]>;

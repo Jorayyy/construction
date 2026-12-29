@@ -33,6 +33,7 @@ const UNIQUE_MESSAGES: Record<string, string> = {
   projects_code_unique: "That project code is already taken.",
   assignments_open_unique: "This worker already has an open assignment on this project.",
   pay_components_project_name_unique: "A line item with that name already exists on this project.",
+  payroll_runs_project_period_unique: "A payroll run already exists for this project and period.",
 };
 
 export async function runAction(fn: () => Promise<ActionResult | void>): Promise<ActionResult> {

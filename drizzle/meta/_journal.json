@@ -15,6 +15,13 @@
       "when": 1798426012213,
       "tag": "0001_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798427821189,
+      "tag": "0002_attendance_payroll",
+      "breakpoints": true
     }
   ]
 }

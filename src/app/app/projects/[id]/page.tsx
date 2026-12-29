@@ -11,9 +11,10 @@ import {
   setProjectStatus,
   updateProject,
 } from "@/lib/actions/projects";
+import { createDevice, revokeDevice } from "@/lib/actions/attendance";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { payComponents, projectAssignments, projects, users, workers } from "@/lib/db/schema";
+import { devices, payComponents, projectAssignments, projects, users, workers } from "@/lib/db/schema";
 import { formatDate, peso, todayManila } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { CALC_METHOD_LABELS } from "@/lib/validation";
@@ -56,7 +57,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const [project] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
   if (!project) notFound();
 
-  const [assignments, components, allActiveWorkers] = await Promise.all([
+  const [assignments, components, allActiveWorkers, projectDevices] = await Promise.all([
     db
       .select({
         id: projectAssignments.id,
@@ -87,6 +88,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       .innerJoin(users, eq(users.id, workers.userId))
       .where(eq(workers.status, "active"))
       .orderBy(asc(workers.workerCode)),
+    db
+      .select()
+      .from(devices)
+      .where(eq(devices.projectId, id))
+      .orderBy(desc(devices.createdAt)),
   ]);
 
   const today = todayManila();
@@ -483,6 +489,79 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       Fixed per cut-off adds once each payroll cut-off. Per day and per hour multiply by time worked.
                       Percent of basic pay multiplies basic pay (max 100). Manual is entered during payroll.
                     </span>
+                  </div>
+                </ActionForm>
+              </div>
+            ) : null}
+          </section>
+
+          <section aria-labelledby="devices-heading" className="panel">
+            <div className="border-b border-line px-4 py-3">
+              <h2 id="devices-heading" className="font-display text-xl font-semibold">
+                Kiosk devices
+              </h2>
+              <p className="text-sm text-ink-soft">
+                Tablets paired to this site&apos;s geofence. Each link is shown once when created; revoke a lost or
+                replaced tablet.
+              </p>
+            </div>
+            {projectDevices.length === 0 ? (
+              <p className="px-4 py-4 text-[15px] text-ink-soft">
+                No kiosk paired yet.{" "}
+                {can(user.role, "devices.manage")
+                  ? "Create a kiosk link below and open it on the site tablet."
+                  : "An owner or engineer pairs kiosks."}
+              </p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {projectDevices.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{d.label}</span>
+                        <span className="status-chip" data-tone={d.isActive ? "ok" : "muted"}>
+                          {d.isActive ? "active" : "revoked"}
+                        </span>
+                      </p>
+                      <p className="font-mono text-xs text-ink-soft">
+                        Created {formatDate(d.createdAt)}
+                        {d.lastSeenAt ? ` · last punch ${formatDate(d.lastSeenAt)}` : " · never used"}
+                      </p>
+                    </div>
+                    {d.isActive && can(user.role, "devices.manage") ? (
+                      <ActionForm
+                        action={revokeDevice}
+                        submitLabel="Revoke"
+                        pendingLabel="Revoking..."
+                        submitClassName="btn btn-danger"
+                        confirmText={`Revoke kiosk "${d.label}"? The tablet will stop accepting punches immediately.`}
+                      >
+                        <input type="hidden" name="deviceId" value={d.id} />
+                      </ActionForm>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {can(user.role, "devices.manage") ? (
+              <div className="border-t border-line px-4 py-4">
+                <h3 className="font-display text-lg font-semibold">Pair a kiosk tablet</h3>
+                <ActionForm action={createDevice} submitLabel="Create kiosk link" pendingLabel="Creating..." className="mt-2 flex flex-col gap-3">
+                  <input type="hidden" name="projectId" value={project.id} />
+                  <div>
+                    <label htmlFor="dev-label" className="field-label">
+                      Device label
+                    </label>
+                    <input
+                      id="dev-label"
+                      name="label"
+                      required
+                      minLength={2}
+                      maxLength={60}
+                      className="field-input"
+                      placeholder="Gate tablet, timekeeper iPad"
+                      autoComplete="off"
+                    />
                   </div>
                 </ActionForm>
               </div>

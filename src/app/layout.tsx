@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Semi_Condensed, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -29,6 +29,12 @@ export const metadata: Metadata = {
     template: "%s | Site Office",
   },
   description: "Payroll, attendance, and site records for the construction crew.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Site Office", statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#11212d",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

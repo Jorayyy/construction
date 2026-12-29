@@ -19,6 +19,14 @@ export function formatDateTime(value: Date | string): string {
   }).format(d);
 }
 
+export function formatTime(value: Date | string): string {
+  const d = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat("en-PH", {
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(d);
+}
+
 export function formatDate(value: Date | string): string {
   const d = typeof value === "string" ? new Date(`${value}T00:00:00+08:00`) : value;
   return new Intl.DateTimeFormat("en-PH", {

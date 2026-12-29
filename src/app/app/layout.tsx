@@ -13,9 +13,11 @@ export const metadata: Metadata = {
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageUser("dashboard.read");
   const items: NavItem[] = [
-    { href: "/app", label: "Overview" },
-    ...(can(user.role, "workers.read") ? [{ href: "/app/workers", label: "Workers" }] : []),
-    ...(can(user.role, "projects.read") ? [{ href: "/app/projects", label: "Projects" }] : []),
+    { href: "/app", label: "Overview", short: "Home" },
+    ...(can(user.role, "workers.read") ? [{ href: "/app/workers", label: "Workers", short: "Roster" }] : []),
+    ...(can(user.role, "projects.read") ? [{ href: "/app/projects", label: "Projects", short: "Sites" }] : []),
+    ...(can(user.role, "attendance.read") ? [{ href: "/app/attendance", label: "Attendance", short: "Time" }] : []),
+    ...(can(user.role, "payroll.read") ? [{ href: "/app/payroll", label: "Payroll", short: "Pay" }] : []),
     ...(can(user.role, "audit.read") ? [{ href: "/app/ledger", label: "Ledger" }] : []),
     ...(can(user.role, "users.manage") ? [{ href: "/app/access", label: "Access" }] : []),
   ];

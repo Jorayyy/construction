@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type NavItem = { href: string; label: string };
+export type NavItem = { href: string; label: string; short?: string };
 
 export function NavLinks({ items, variant = "top" }: { items: NavItem[]; variant?: "top" | "bottom" }) {
   const pathname = usePathname();
@@ -36,13 +36,13 @@ export function NavLinks({ items, variant = "top" }: { items: NavItem[]; variant
             <Link
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-14 items-center justify-center border-t-2 px-1 text-center text-[13px] font-semibold leading-tight ${
+              className={`flex min-h-14 items-center justify-center border-t-2 px-1 text-center text-xs font-semibold leading-tight ${
                 active
                   ? "border-accent bg-paper text-ink"
                   : "border-transparent text-ink-soft hover:text-ink"
               }`}
             >
-              {item.label}
+              {item.short ?? item.label}
             </Link>
           </li>
         );

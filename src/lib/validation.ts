@@ -26,7 +26,8 @@ const optionalText = (max: number) =>
     .string()
     .trim()
     .max(max, `Keep this under ${max} characters.`)
-    .transform((v) => (v === "" ? null : v));
+    .nullish()
+    .transform((v) => (v == null || v === "" ? null : v));
 
 function numberField(label: string, opts: { min?: number; max?: number; integer?: boolean } = {}) {
   return z
@@ -157,7 +158,64 @@ export const staffStatusSchema = z.object({
   isActive: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
 
+export const deviceCreateSchema = z.object({
+  projectId: z.uuid("Invalid project."),
+  label: z.string().trim().min(2, "Device label needs at least 2 characters.").max(60, "Device label is too long."),
+});
+
+export const deviceRevokeSchema = z.object({
+  deviceId: z.uuid("Invalid device."),
+});
+
+export const manualPunchSchema = z.object({
+  workerId: z.uuid("Pick a worker."),
+  projectId: z.uuid("Pick a project."),
+  kind: z.enum(["clock_in", "clock_out"]),
+  date: dateField("Work date"),
+  time: z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a time like 07:30."),
+  note: z.string().trim().min(3, "Add a short reason for a manual punch.").max(300, "Reason is too long."),
+});
+
+export const attendanceReviewSchema = z
+  .object({
+    workerId: z.uuid("Invalid worker."),
+    projectId: z.uuid("Invalid project."),
+    workDate: dateField("Work date"),
+    status: z.enum(["approved", "flagged"]),
+    note: optionalText(200),
+  })
+  .refine((v) => v.status !== "flagged" || (v.note !== null && v.note.length >= 3), {
+    message: "Add a short reason when flagging a day.",
+  });
+
+export const payrollRunCreateSchema = z
+  .object({
+    projectId: z.uuid("Pick a project."),
+    periodStart: dateField("Period start"),
+    periodEnd: dateField("Period end"),
+  })
+  .refine((v) => v.periodEnd >= v.periodStart, { message: "Period end cannot be before period start." })
+  .refine((v) => (Date.parse(v.periodEnd) - Date.parse(v.periodStart)) / 86400000 <= 35, {
+    message: "Keep a payroll run to 35 days or less.",
+  });
+
+export const payrollRunActionSchema = z.object({
+  runId: z.uuid("Invalid payroll run."),
+});
+
 export const idSchema = z.uuid();
+
+export const PUNCH_SOURCE_LABELS: Record<string, string> = {
+  kiosk: "Kiosk",
+  phone: "Phone",
+  manual: "Manual",
+};
+
+export const PAYROLL_STATUS_LABELS: Record<string, string> = {
+  draft: "Draft",
+  locked: "Locked",
+  paid: "Paid",
+};
 
 export const CALC_METHOD_LABELS: Record<string, string> = {
   fixed_per_cutoff: "Fixed per cut-off",

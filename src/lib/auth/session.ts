@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { cache } from "react";
+import { io } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -23,6 +24,7 @@ export type SessionUser = {
 export class ActionError extends Error {}
 
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+  await io();
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
   const tokenHash = sha256Hex(token);

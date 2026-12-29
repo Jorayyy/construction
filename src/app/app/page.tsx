@@ -69,7 +69,7 @@ export default async function DashboardPage() {
         <section className="panel p-5 sm:p-6">
           <h2 className="font-display text-2xl font-semibold">Set up the site office</h2>
           <p className="mt-1 text-[15px] text-ink-soft">
-            Nothing is recorded yet. Work through these three steps in order.
+            Nothing is recorded yet. Work through these steps in order.
           </p>
           <ol className="mt-4 flex flex-col gap-3">
             <li className="flex gap-3">
@@ -92,7 +92,17 @@ export default async function DashboardPage() {
             </li>
             <li className="flex gap-3">
               <span className="font-mono text-sm text-ink-soft">03</span>
-              <p>Open a project to assign workers, set daily rates, and define payroll line items.</p>
+              <p>Open a project to assign workers, set daily rates, define payroll line items, and pair a kiosk tablet.</p>
+            </li>
+            <li className="flex gap-3">
+              <span className="font-mono text-sm text-ink-soft">04</span>
+              <p>
+                Crew punch on the kiosk or their own phone. Review{" "}
+                <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
+                  Attendance
+                </Link>{" "}
+                and prepare payroll drafts.
+              </p>
             </li>
           </ol>
         </section>
@@ -130,9 +140,10 @@ export default async function DashboardPage() {
         <section className="panel p-5">
           <h2 className="font-display text-xl font-semibold">Your workspace</h2>
           <p className="mt-1 text-[15px] text-ink-soft">
-            Open <Link href="/app/workers" className="font-semibold text-accent-dark underline">Workers</Link> or{" "}
-            <Link href="/app/projects" className="font-semibold text-accent-dark underline">Projects</Link> to view
-            site records. Attendance capture and payroll preparation arrive in the next phase.
+            Open <Link href="/app/workers" className="font-semibold text-accent-dark underline">Workers</Link>,{" "}
+            <Link href="/app/projects" className="font-semibold text-accent-dark underline">Projects</Link>, or{" "}
+            <Link href="/app/attendance" className="font-semibold text-accent-dark underline">Attendance</Link> to
+            review punches, record manual corrections, and approve days for payroll.
           </p>
         </section>
       )}
