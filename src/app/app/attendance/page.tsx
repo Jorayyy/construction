@@ -143,6 +143,11 @@ export default async function AttendancePage({
     .sort((a, b) => a.workerName.localeCompare(b.workerName) || a.projectCode.localeCompare(b.projectCode));
 
   const selectedProject = projectOptions.find((p) => p.id === projectFilter);
+  const approvedCount = rows.filter((row) => row.review?.status === "approved").length;
+  const flaggedCount = rows.filter((row) => row.review?.status === "flagged").length;
+  const pendingCount = rows.length - approvedCount - flaggedCount;
+  const needsSetup = projectOptions.length === 0 || workerOptions.length === 0;
+  const canOpenPayroll = can(user.role, "payroll.read");
 
   return (
     <div className="flex flex-col gap-6">
@@ -150,16 +155,71 @@ export default async function AttendancePage({
         <div>
           <h1 className="font-display text-3xl font-semibold">Attendance</h1>
           <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
-            Daily time record for {formatDate(day)}
-            {selectedProject ? ` · ${selectedProject.code} ${selectedProject.name}` : " · all projects"}.
+            Attendance for {formatDate(day)}
+            {selectedProject ? ` · ${selectedProject.code} ${selectedProject.name}` : " · all projects"}. Approve each
+            worker&apos;s day so it counts on the weekly sheet.
           </p>
         </div>
-        {day !== today ? (
-          <Link href="/app/attendance" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
-            Back to today
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-4">
+          {canOpenPayroll ? (
+            <Link href="/app/payroll/weekly" className="btn">
+              Open weekly sheet
+            </Link>
+          ) : null}
+          {day !== today ? (
+            <Link href="/app/attendance" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
+              Back to today
+            </Link>
+          ) : null}
+        </div>
       </header>
+
+      <section aria-label="How attendance works" className="panel grid gap-3 p-4 text-sm sm:grid-cols-3">
+        <div className="flex gap-3">
+          <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center border border-line bg-paper font-mono text-xs font-bold">
+            1
+          </span>
+          <p>
+            <span className="font-semibold">Punch at the kiosk.</span> Crew clocks in and out on the paired site tablet,
+            with selfie and location.
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center border border-line bg-paper font-mono text-xs font-bold">
+            2
+          </span>
+          <p>
+            <span className="font-semibold">Review each day.</span> Approve a worker&apos;s day if the hours are right, or
+            flag it with a reason. Only approved days count.
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center border border-line bg-paper font-mono text-xs font-bold">
+            3
+          </span>
+          <p>
+            <span className="font-semibold">Weekly payroll sheet.</span> Approved days appear there automatically. Add
+            overtime, allowance, or deduction on that sheet.
+          </p>
+        </div>
+      </section>
+
+      {needsSetup ? (
+        <section className="panel p-5">
+          <h2 className="font-display text-xl font-semibold">Setup needed first</h2>
+          <p className="mt-1 text-[15px] text-ink-soft">
+            Attendance needs at least one active project and one active worker.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Link href="/app/projects" className="btn">
+              Manage projects
+            </Link>
+            <Link href="/app/workers" className="btn">
+              Manage workers
+            </Link>
+          </div>
+        </section>
+      ) : null}
 
       <form method="get" action="/app/attendance" className="panel flex flex-wrap items-end gap-3 p-4">
         <div>
@@ -186,23 +246,45 @@ export default async function AttendancePage({
         </button>
       </form>
 
+      {rows.length > 0 ? (
+        <section aria-label="Day summary" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="panel p-3">
+            <p className="font-mono text-[11px] text-ink-soft">WORKER-DAYS</p>
+            <p className="font-display text-2xl font-semibold">{rows.length}</p>
+          </div>
+          <div className="panel p-3">
+            <p className="font-mono text-[11px] text-ink-soft">APPROVED</p>
+            <p className="font-display text-2xl font-semibold">{approvedCount}</p>
+          </div>
+          <div className="panel p-3">
+            <p className="font-mono text-[11px] text-ink-soft">NEEDS REVIEW</p>
+            <p className="font-display text-2xl font-semibold">{pendingCount}</p>
+          </div>
+          <div className="panel p-3">
+            <p className="font-mono text-[11px] text-ink-soft">FLAGGED</p>
+            <p className="font-display text-2xl font-semibold">{flaggedCount}</p>
+          </div>
+        </section>
+      ) : null}
+
       <section aria-labelledby="dtr-heading" className="panel">
         <div className="border-b border-line px-4 py-3">
           <h2 id="dtr-heading" className="font-display text-xl font-semibold">
-            Daily time record
+            Review days
           </h2>
           <p className="text-sm text-ink-soft">
-            Hours = first clock-in to last clock-out for the day. Approved or flagged days are recorded in the ledger.
+            One row per worker per project. Hours = first clock-in to last clock-out. Approved = counts on the weekly
+            sheet. Flagged = does not count. &ldquo;Needs review&rdquo; is not counted yet.
           </p>
         </div>
         {rows.length === 0 ? (
           <p className="px-4 py-5 text-[15px] text-ink-soft">
             No punches recorded on {formatDate(day)}
-            {selectedProject ? " for this project" : ""}. Crew punches in on the site kiosk or their own phone in{" "}
+            {selectedProject ? " for this project" : ""}. Crew punches in on the{" "}
             <Link href="/kiosk" className="font-semibold text-accent-dark underline">
-              the kiosk
+              site kiosk tablet
             </Link>
-            . Missing punches can be entered as a manual punch below.
+            . If the kiosk missed a punch, you can record a manual punch below.
           </p>
         ) : (
           <ul className="divide-y divide-line">
@@ -269,9 +351,9 @@ export default async function AttendancePage({
                   ) : null}
 
                   {canAdjust ? (
-                    <details className="text-sm">
-                      <summary className="inline-flex min-h-11 items-center font-semibold text-accent-dark">
-                        {pendingApproval ? "Review this day" : "Change review"}
+                    <details className="text-sm" open={pendingApproval}>
+                      <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent-dark">
+                        {pendingApproval ? "Approve or flag this day" : "Change review"}
                       </summary>
                       <div className="mt-1 flex flex-wrap items-start gap-3">
                         <ActionForm action={reviewAttendanceDay} submitLabel="Approve day" pendingLabel="Saving..." submitClassName="btn btn-ink">
@@ -314,78 +396,86 @@ export default async function AttendancePage({
       </section>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <section aria-labelledby="punches-heading" className="panel">
-          <div className="border-b border-line px-4 py-3">
-            <h2 id="punches-heading" className="font-display text-xl font-semibold">
-              Punch records
-            </h2>
-            <p className="font-mono text-xs text-ink-soft">{dayPunches.length} punch{dayPunches.length === 1 ? "" : "es"} on {day}</p>
-          </div>
-          {dayPunches.length === 0 ? (
-            <p className="px-4 py-5 text-[15px] text-ink-soft">No punch records for this day.</p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {dayPunches.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
-                  {p.selfie ? (
-                    <details className="shrink-0">
-                      <summary className="inline-flex min-h-11 cursor-pointer items-center">
+        <details className="panel">
+          <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <span>
+              <span id="punches-heading" className="font-display text-xl font-semibold">
+                Punch history
+              </span>
+              <span className="block font-mono text-xs text-ink-soft">
+                {dayPunches.length} raw punch{dayPunches.length === 1 ? "" : "es"} on {day} · tap to open or close
+              </span>
+            </span>
+            <span className="text-sm text-ink-soft">Selfies, times, and location checks</span>
+          </summary>
+          <div className="border-t border-line">
+            {dayPunches.length === 0 ? (
+              <p className="px-4 py-5 text-[15px] text-ink-soft">No punch records for this day.</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {dayPunches.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
+                    {p.selfie ? (
+                      <details className="shrink-0">
+                        <summary className="inline-flex min-h-11 cursor-pointer items-center">
+                          <Image
+                            src={p.selfie}
+                            alt={`Selfie of ${p.workerName}`}
+                            width={44}
+                            height={44}
+                            unoptimized
+                            className="h-11 w-11 border border-line object-cover"
+                          />
+                        </summary>
                         <Image
                           src={p.selfie}
-                          alt={`Selfie of ${p.workerName}`}
-                          width={44}
-                          height={44}
+                          alt={`Selfie of ${p.workerName} at punch time`}
+                          width={240}
+                          height={240}
                           unoptimized
-                          className="h-11 w-11 border border-line object-cover"
+                          className="mt-2 h-60 w-60 border border-line object-cover"
                         />
-                      </summary>
-                      <Image
-                        src={p.selfie}
-                        alt={`Selfie of ${p.workerName} at punch time`}
-                        width={240}
-                        height={240}
-                        unoptimized
-                        className="mt-2 h-60 w-60 border border-line object-cover"
-                      />
-                    </details>
-                  ) : (
-                    <span className="status-chip mt-2 shrink-0" data-tone="muted">
-                      manual
+                      </details>
+                    ) : (
+                      <span className="status-chip mt-2 shrink-0" data-tone="muted">
+                        manual
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px]">
+                        <span className="font-semibold">{p.workerName}</span>{" "}
+                        <span className="font-mono text-xs text-ink-soft">{p.projectCode}</span>
+                      </p>
+                      <p className="font-mono text-xs text-ink-soft">
+                        {formatTime(p.punchedAt)} · {p.kind === "clock_in" ? "IN" : "OUT"} · {PUNCH_SOURCE_LABELS[p.source]}
+                        {p.distanceM !== null ? ` · ${Math.round(p.distanceM)} m from pin` : ""}
+                      </p>
+                      {p.note ? <p className="mt-1 text-sm text-ink-soft">Note: {p.note}</p> : null}
+                    </div>
+                    <span
+                      className="status-chip"
+                      data-tone={p.withinGeofence === false ? "danger" : p.withinGeofence === true ? "ok" : "muted"}
+                    >
+                      {p.withinGeofence === true ? "inside fence" : p.withinGeofence === false ? "outside fence" : "manual entry"}
                     </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[15px]">
-                      <span className="font-semibold">{p.workerName}</span>{" "}
-                      <span className="font-mono text-xs text-ink-soft">{p.projectCode}</span>
-                    </p>
-                    <p className="font-mono text-xs text-ink-soft">
-                      {formatTime(p.punchedAt)} · {p.kind === "clock_in" ? "IN" : "OUT"} · {PUNCH_SOURCE_LABELS[p.source]}
-                      {p.distanceM !== null ? ` · ${Math.round(p.distanceM)} m from pin` : ""}
-                    </p>
-                    {p.note ? <p className="mt-1 text-sm text-ink-soft">Note: {p.note}</p> : null}
-                  </div>
-                  <span
-                    className="status-chip"
-                    data-tone={p.withinGeofence === false ? "danger" : p.withinGeofence === true ? "ok" : "muted"}
-                  >
-                    {p.withinGeofence === true ? "inside fence" : p.withinGeofence === false ? "outside fence" : "manual entry"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
 
         {canAdjust ? (
           <section id="manual-punch" aria-labelledby="manual-punch-heading" className="panel scroll-mt-4 p-5">
             <h2 id="manual-punch-heading" className="font-display text-xl font-semibold">
-              Record a manual punch
+              Add a missed punch
             </h2>
             <p className="mt-1 mb-4 text-sm text-ink-soft">
-              For missed punches, kiosk problems, or offline crews. Your name and reason are recorded in the ledger.
+              Use this only when the kiosk missed a punch or a punch needs fixing. Your name and reason are recorded in
+              the ledger.
             </p>
-            {workerOptions.length === 0 || projectOptions.length === 0 ? (
-              <p className="text-sm text-ink-soft">Add a worker and a project first.</p>
+            {needsSetup ? (
+              <p className="text-sm text-ink-soft">Add a project and an active worker first.</p>
             ) : (
               <ActionForm action={createManualPunch} submitLabel="Record manual punch" pendingLabel="Recording..." className="flex flex-col gap-3">
                 <div>

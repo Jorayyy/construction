@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { count, eq, inArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action";
 import { appendAudit } from "@/lib/audit";
@@ -169,18 +169,28 @@ export async function deleteProject(_prev: ActionResult | null, formData: FormDa
         .limit(1);
       if (!target) throw new ActionError("Project not found.");
 
+      const deviceIds = (
+        await tx.select({ id: devices.id }).from(devices).where(eq(devices.projectId, target.id))
+      ).map((row) => row.id);
+      const punchFilter = deviceIds.length
+        ? or(eq(attendancePunches.projectId, target.id), inArray(attendancePunches.deviceId, deviceIds))
+        : eq(attendancePunches.projectId, target.id);
       const references = [
-        await tx.select({ id: projectAssignments.id }).from(projectAssignments).where(eq(projectAssignments.projectId, target.id)).limit(1),
-        await tx.select({ id: payComponents.id }).from(payComponents).where(eq(payComponents.projectId, target.id)).limit(1),
-        await tx.select({ id: devices.id }).from(devices).where(eq(devices.projectId, target.id)).limit(1),
-        await tx.select({ id: attendancePunches.id }).from(attendancePunches).where(eq(attendancePunches.projectId, target.id)).limit(1),
+        await tx.select({ id: attendancePunches.id }).from(attendancePunches).where(punchFilter).limit(1),
         await tx.select({ id: attendanceReviews.id }).from(attendanceReviews).where(eq(attendanceReviews.projectId, target.id)).limit(1),
         await tx.select({ id: payrollRuns.id }).from(payrollRuns).where(eq(payrollRuns.projectId, target.id)).limit(1),
       ];
       if (references.some((rows) => rows.length > 0)) {
-        throw new ActionError("This project has assignments, kiosk devices, attendance, line items, or payroll history and can't be deleted. Archive it instead.");
+        throw new ActionError("This project has attendance or payroll history and can't be deleted. Archive it instead.");
       }
 
+      const [assignmentCount] = await tx
+        .select({ value: count() })
+        .from(projectAssignments)
+        .where(eq(projectAssignments.projectId, target.id));
+      await tx.delete(projectAssignments).where(eq(projectAssignments.projectId, target.id));
+      await tx.delete(payComponents).where(eq(payComponents.projectId, target.id));
+      await tx.delete(devices).where(eq(devices.projectId, target.id));
       await tx.delete(projects).where(eq(projects.id, target.id));
       await appendAudit(tx, {
         actorUserId: actor.id,
@@ -188,7 +198,7 @@ export async function deleteProject(_prev: ActionResult | null, formData: FormDa
         action: "project.delete",
         entityType: "project",
         entityId: target.id,
-        detail: { code: target.code, name: target.name },
+        detail: { code: target.code, name: target.name, assignmentsDeleted: Number(assignmentCount?.value ?? 0) },
       });
     });
 

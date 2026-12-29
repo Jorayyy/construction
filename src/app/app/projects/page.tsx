@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { asc, count, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
-import { createProject } from "@/lib/actions/projects";
+import { createProject, deleteProject } from "@/lib/actions/projects";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { projectAssignments, projects } from "@/lib/db/schema";
@@ -102,11 +102,11 @@ export default async function ProjectsPage({
           ) : (
             <ul className="panel divide-y divide-line">
               {visibleRows.map((project) => (
-                <li key={project.id}>
-                  <Link
-                    href={`/app/projects/${project.id}`}
-                    className="flex min-h-11 flex-col gap-1 px-4 py-3 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                  >
+                <li
+                  key={project.id}
+                  className="flex flex-col gap-2 px-4 py-3 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <Link href={`/app/projects/${project.id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1">
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2">
                         <span className="font-display text-lg font-semibold leading-tight">{project.name}</span>
@@ -116,15 +116,26 @@ export default async function ProjectsPage({
                         {project.locationText || "Location not set"} · fence {project.geofenceRadiusM} m
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-mono text-xs text-ink-soft">
-                        {counts.get(project.id) ?? 0} assigned
-                      </span>
-                      <span className="status-chip" data-tone={project.status === "active" ? "ok" : "warn"}>
-                        {project.status}
-                      </span>
-                    </div>
                   </Link>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs text-ink-soft">
+                      {counts.get(project.id) ?? 0} assigned
+                    </span>
+                    <span className="status-chip" data-tone={project.status === "active" ? "ok" : "warn"}>
+                      {project.status}
+                    </span>
+                    {canWrite && project.status === "archived" ? (
+                      <ActionForm
+                        action={deleteProject}
+                        submitLabel="Delete"
+                        pendingLabel="Deleting..."
+                        submitClassName="btn btn-danger px-3"
+                        confirmText={`Delete archived project ${project.code} ${project.name}? Assignments, kiosk pairing, and line items are removed. Projects with attendance or payroll history are protected.`}
+                      >
+                        <input type="hidden" name="projectId" value={project.id} />
+                      </ActionForm>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>

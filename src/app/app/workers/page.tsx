@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { asc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
-import { createWorker } from "@/lib/actions/workers";
+import { createWorker, deleteWorker } from "@/lib/actions/workers";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { projectAssignments, projects, users, workers } from "@/lib/db/schema";
@@ -112,11 +112,11 @@ export default async function WorkersPage({
                 const open = openCounts.get(worker.id) ?? 0;
                 const activeSites = openSites.get(worker.id) ?? [];
                 return (
-                  <li key={worker.id}>
-                    <Link
-                      href={`/app/workers/${worker.id}`}
-                      className="flex min-h-11 flex-col gap-1 px-4 py-3 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                    >
+                  <li
+                    key={worker.id}
+                    className="flex flex-col gap-2 px-4 py-3 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  >
+                    <Link href={`/app/workers/${worker.id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1">
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-2">
                           <span className="font-display text-lg font-semibold leading-tight">
@@ -131,18 +131,29 @@ export default async function WorkersPage({
                           {activeSites.length > 0 ? `Active now: ${activeSites.join(", ")}` : "No active site"}
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="font-mono text-xs text-ink-soft">
-                          {open} open assignment{open === 1 ? "" : "s"}
-                        </span>
-                        <span
-                          className="status-chip"
-                          data-tone={worker.status === "active" ? "ok" : "muted"}
-                        >
-                          {worker.status}
-                        </span>
-                      </div>
                     </Link>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs text-ink-soft">
+                        {open} open assignment{open === 1 ? "" : "s"}
+                      </span>
+                      <span
+                        className="status-chip"
+                        data-tone={worker.status === "active" ? "ok" : "muted"}
+                      >
+                        {worker.status}
+                      </span>
+                      {canWrite && worker.status === "inactive" ? (
+                        <ActionForm
+                          action={deleteWorker}
+                          submitLabel="Delete"
+                          pendingLabel="Deleting..."
+                          submitClassName="btn btn-danger px-3"
+                          confirmText={`Delete inactive worker ${worker.workerCode} ${worker.fullName}? Assignments and the worker login are removed. Workers with attendance or payroll history are protected.`}
+                        >
+                          <input type="hidden" name="workerId" value={worker.id} />
+                        </ActionForm>
+                      ) : null}
+                    </div>
                   </li>
                 );
               })}

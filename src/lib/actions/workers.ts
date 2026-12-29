@@ -226,7 +226,6 @@ export async function deleteWorker(_prev: ActionResult | null, formData: FormDat
       if (!target) throw new ActionError("Worker not found.");
 
       const references = [
-        await tx.select({ id: projectAssignments.id }).from(projectAssignments).where(eq(projectAssignments.workerId, target.id)).limit(1),
         await tx.select({ id: attendancePunches.id }).from(attendancePunches).where(eq(attendancePunches.workerId, target.id)).limit(1),
         await tx.select({ id: attendanceReviews.id }).from(attendanceReviews).where(eq(attendanceReviews.workerId, target.id)).limit(1),
         await tx.select({ id: payrollItems.id }).from(payrollItems).where(eq(payrollItems.workerId, target.id)).limit(1),
@@ -234,9 +233,10 @@ export async function deleteWorker(_prev: ActionResult | null, formData: FormDat
         await tx.select({ id: auditLog.seq }).from(auditLog).where(eq(auditLog.actorUserId, target.id)).limit(1),
       ];
       if (references.some((rows) => rows.length > 0)) {
-        throw new ActionError("This worker has records in the ledger, attendance, assignments, or payroll and can't be deleted. Deactivate the worker instead.");
+        throw new ActionError("This worker has attendance, payroll, or ledger history and can't be deleted. Deactivate the worker instead.");
       }
 
+      await tx.delete(projectAssignments).where(eq(projectAssignments.workerId, target.id));
       await tx.delete(sessions).where(eq(sessions.userId, target.id));
       await tx.delete(workers).where(eq(workers.userId, target.id));
       await tx.delete(users).where(eq(users.id, target.id));

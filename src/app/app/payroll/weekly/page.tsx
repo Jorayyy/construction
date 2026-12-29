@@ -195,7 +195,34 @@ export default async function WeeklyPayrollSheetPage({
   const sp = await searchParams;
   const rawStart = Array.isArray(sp.start) ? sp.start[0] : sp.start;
   const weekStart = weekStartOf(rawStart && isDateKey(rawStart) ? rawStart : todayManila());
-  const data = await loadWeeklySheet(weekStart);
+  let data: WeeklySheetData;
+  try {
+    data = await loadWeeklySheet(weekStart);
+  } catch (error) {
+    console.error("Failed to load weekly payroll sheet:", error);
+    return (
+      <section className="panel flex flex-col gap-4 p-5 sm:p-6">
+        <div>
+          <h1 className="font-display text-3xl font-semibold">Weekly payroll sheet</h1>
+          <p className="mt-1 font-mono text-sm text-ink-soft">{weekLabel(weekStart)}</p>
+        </div>
+        <p role="alert" className="form-error">
+          The weekly sheet could not be loaded from the database. Nothing was changed.
+        </p>
+        <p className="text-[15px] text-ink-soft">
+          Try again. If this keeps happening, check that the database is reachable and its migrations are up to date.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/app/payroll/weekly" className="btn btn-primary">
+            Retry
+          </Link>
+          <Link href="/app" className="btn">
+            Back to overview
+          </Link>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6 print:gap-0">
