@@ -15,7 +15,9 @@ export default async function LoginPage() {
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <section className="flex flex-col justify-between gap-10 bg-ink px-6 py-8 text-white sm:px-10 lg:px-12 lg:py-12">
         <div>
-          <p className="font-mono text-xs tracking-[0.08em] text-[#aebbc2]">SITE OFFICE / ACCESS SHEET</p>
+          <p className="font-mono text-xs tracking-[0.08em] text-[#aebbc2]">
+            CEBU MEGASTRESS POST-TENSIONING, INC. / ACCESS SHEET
+          </p>
           <h1 className="mt-4 max-w-md font-display text-4xl font-semibold leading-tight sm:text-5xl">
             Payroll and site records for the construction crew.
           </h1>

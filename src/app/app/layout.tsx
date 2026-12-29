@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/lib/validation";
 
 export const instant = false;
 export const metadata: Metadata = {
-  title: { default: "Overview", template: "%s | Site Office" },
+  title: { default: "Overview", template: "%s | CEBU MEGASTRESS POST-TENSIONING, INC." },
 };
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -26,7 +26,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh flex-col">
       <header className="bg-ink text-white print:hidden">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 px-4">
-          <p className="py-3 font-display text-xl font-bold tracking-wide">SITE OFFICE</p>
+          <p className="py-2 font-display text-base font-bold uppercase leading-tight tracking-wide sm:text-lg">
+            <span className="block">Cebu Megastress</span>
+            <span className="block">Post-Tensioning, Inc.</span>
+          </p>
           <div className="hidden md:block">
             <NavLinks items={items} variant="top" />
           </div>

@@ -38,7 +38,7 @@ export function NavLinks({ items, variant = "top" }: { items: NavItem[]; variant
               aria-current={active ? "page" : undefined}
               className={`flex min-h-14 items-center justify-center border-t-2 px-1 text-center text-xs font-semibold leading-tight ${
                 active
-                  ? "border-accent bg-paper text-ink"
+                  ? "border-accent-dark bg-paper text-ink"
                   : "border-transparent text-ink-soft hover:text-ink"
               }`}
             >

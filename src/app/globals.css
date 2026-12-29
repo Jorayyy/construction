@@ -7,9 +7,10 @@
   --ink-soft: #46555f;
   --line: #c5cdc9;
   --line-strong: #8e9c9b;
-  --accent: #c2410c;
-  --accent-dark: #9a3412;
-  --accent-ink: #ffffff;
+  --accent: #ffe699;
+  --accent-dark: #7f6000;
+  --accent-hover: #ffd966;
+  --accent-ink: #11212d;
   --ok: #1d6b45;
   --danger: #a4261f;
   --warn: #8a5a00;
@@ -61,12 +62,16 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-dark);
     outline-offset: 2px;
   }
 
+  .bg-ink :focus-visible {
+    outline-color: var(--accent);
+  }
+
   ::selection {
-    background: #f6d5c2;
+    background: var(--accent-hover);
   }
 }
 
@@ -98,7 +103,7 @@
 
   .field-input:focus {
     border-color: var(--ink);
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-dark);
     outline-offset: 0;
   }
 
@@ -146,8 +151,8 @@
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: var(--accent-dark);
-    border-color: var(--accent-dark);
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
 
   .btn-ink {

@@ -48,7 +48,7 @@ export function KioskClient() {
   const [fileError, setFileError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "Kiosk | Site Office";
+    document.title = "Kiosk | CEBU MEGASTRESS POST-TENSIONING, INC.";
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get("d");
     const stored = window.localStorage.getItem(TOKEN_KEY);
@@ -156,8 +156,11 @@ export function KioskClient() {
     <div className="flex min-h-dvh flex-col">
       <PwaRegister />
       <header className="bg-ink text-white">
-        <div className="mx-auto flex w-full max-w-md items-baseline justify-between gap-3 px-4 py-3">
-          <p className="font-display text-xl font-bold tracking-wide">SITE OFFICE</p>
+        <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 py-2">
+          <p className="font-display text-base font-bold uppercase leading-tight tracking-wide">
+            <span className="block">Cebu Megastress</span>
+            <span className="block">Post-Tensioning, Inc.</span>
+          </p>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#aebbc2]">Site kiosk</p>
         </div>
       </header>

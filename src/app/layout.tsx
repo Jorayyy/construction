@@ -25,12 +25,12 @@ const plexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Site Office",
-    template: "%s | Site Office",
+    default: "CEBU MEGASTRESS POST-TENSIONING, INC.",
+    template: "%s | CEBU MEGASTRESS POST-TENSIONING, INC.",
   },
   description: "Payroll, attendance, and site records for the construction crew.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Site Office", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Megastress", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

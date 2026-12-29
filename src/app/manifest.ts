@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Site Office",
-    short_name: "Site Office",
+    name: "CEBU MEGASTRESS POST-TENSIONING, INC.",
+    short_name: "Megastress",
     description: "Attendance punches, payroll, and site records for the construction crew.",
     start_url: "/kiosk",
     display: "standalone",

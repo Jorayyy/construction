@@ -14,7 +14,9 @@ export default function PayslipsPage() {
     <div className="flex min-h-dvh flex-col">
       <header className="bg-ink text-white">
         <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-4 px-4 py-3">
-          <p className="font-display text-xl font-bold tracking-wide">SITE OFFICE</p>
+          <p className="font-display text-sm font-bold uppercase leading-tight tracking-wide sm:text-base">
+            Cebu Megastress Post-Tensioning, Inc.
+          </p>
           <Link href="/login" className="text-sm text-[#c9d3d8] underline">
             Staff sign in
           </Link>
