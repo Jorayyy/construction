@@ -29,6 +29,35 @@ const optionalText = (max: number) =>
     .nullish()
     .transform((v) => (v == null || v === "" ? null : v));
 
+const optionalTime = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Use 24-hour time like 08:00 or 17:00.")
+  .nullish()
+  .transform((v) => (v == null || v === "" ? null : v));
+
+function scheduleIssues(
+  value: {
+    shiftStart: string | null;
+    shiftEnd: string | null;
+    breakStart: string | null;
+    breakEnd: string | null;
+  },
+  ctx: z.RefinementCtx,
+  prefix = "",
+) {
+  const label = prefix ? `${prefix} ` : "";
+  if ((value.shiftStart === null) !== (value.shiftEnd === null)) {
+    ctx.addIssue({ code: "custom", path: [`${prefix}shiftEnd`], message: `Set both ${label}shift start and end.` });
+  }
+  if ((value.breakStart === null) !== (value.breakEnd === null)) {
+    ctx.addIssue({ code: "custom", path: [`${prefix}breakEnd`], message: `Set both ${label}break start and end.` });
+  }
+  if (value.breakStart !== null && value.shiftStart === null) {
+    ctx.addIssue({ code: "custom", path: [`${prefix}breakStart`], message: `Set the ${label}shift before adding a break.` });
+  }
+}
+
 function numberField(label: string, opts: { min?: number; max?: number; integer?: boolean } = {}) {
   return z
     .string()
@@ -105,16 +134,22 @@ export const workerDeleteSchema = z.object({
   workerId: z.uuid("Invalid worker."),
 });
 
-export const projectCreateSchema = z.object({
-  code: codeField("Project code"),
-  name: nameField("Project name"),
-  client: optionalText(120),
-  locationText: optionalText(200),
-  latitude: numberField("Latitude", { min: -90, max: 90 }),
-  longitude: numberField("Longitude", { min: -180, max: 180 }),
-  geofenceRadiusM: numberField("Geofence radius", { min: 25, max: 5000, integer: true }),
-  onsitePremium: numberField("Onsite premium", { min: 0, max: 100000 }),
-});
+export const projectCreateSchema = z
+  .object({
+    code: codeField("Project code"),
+    name: nameField("Project name"),
+    client: optionalText(120),
+    locationText: optionalText(200),
+    latitude: numberField("Latitude", { min: -90, max: 90 }),
+    longitude: numberField("Longitude", { min: -180, max: 180 }),
+    geofenceRadiusM: numberField("Geofence radius", { min: 25, max: 5000, integer: true }),
+    onsitePremium: numberField("Onsite premium", { min: 0, max: 100000 }),
+    shiftStart: optionalTime,
+    shiftEnd: optionalTime,
+    breakStart: optionalTime,
+    breakEnd: optionalTime,
+  })
+  .superRefine((value, ctx) => scheduleIssues(value, ctx));
 
 export const projectUpdateSchema = projectCreateSchema.and(z.object({ projectId: z.uuid("Invalid project.") }));
 
@@ -127,12 +162,29 @@ export const projectDeleteSchema = z.object({
   projectId: z.uuid("Invalid project."),
 });
 
-export const assignmentCreateSchema = z.object({
-  projectId: z.uuid("Invalid project."),
-  workerId: z.uuid("Pick a worker."),
-  dailyRate: numberField("Daily rate", { min: 0, max: 100000 }),
-  startDate: dateField("Start date"),
-});
+export const assignmentCreateSchema = z
+  .object({
+    projectId: z.uuid("Invalid project."),
+    workerId: z.uuid("Pick a worker."),
+    dailyRate: numberField("Daily rate", { min: 0, max: 100000 }),
+    startDate: dateField("Start date"),
+    overrideShiftStart: optionalTime,
+    overrideShiftEnd: optionalTime,
+    overrideBreakStart: optionalTime,
+    overrideBreakEnd: optionalTime,
+  })
+  .superRefine((value, ctx) =>
+    scheduleIssues(
+      {
+        shiftStart: value.overrideShiftStart,
+        shiftEnd: value.overrideShiftEnd,
+        breakStart: value.overrideBreakStart,
+        breakEnd: value.overrideBreakEnd,
+      },
+      ctx,
+      "override",
+    ),
+  );
 
 export const assignmentEndSchema = z.object({
   assignmentId: z.uuid("Invalid assignment."),

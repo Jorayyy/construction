@@ -88,6 +88,10 @@ export const projects = pgTable(
     longitude: doublePrecision("longitude").notNull(),
     geofenceRadiusM: integer("geofence_radius_m").notNull().default(150),
     onsitePremium: numeric("onsite_premium", { precision: 12, scale: 2 }).notNull().default("0"),
+    shiftStart: text("shift_start"),
+    shiftEnd: text("shift_end"),
+    breakStart: text("break_start"),
+    breakEnd: text("break_end"),
     status: projectStatusEnum("status").notNull().default("active"),
     deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "date" }),
     createdBy: uuid("created_by")
@@ -118,6 +122,10 @@ export const projectAssignments = pgTable(
     dailyRate: numeric("daily_rate", { precision: 12, scale: 2 }).notNull(),
     startDate: date("start_date", { mode: "string" }).notNull(),
     endDate: date("end_date", { mode: "string" }),
+    overrideShiftStart: text("override_shift_start"),
+    overrideShiftEnd: text("override_shift_end"),
+    overrideBreakStart: text("override_break_start"),
+    overrideBreakEnd: text("override_break_end"),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -331,6 +339,20 @@ export const weeklySheetEntries = pgTable(
     index("weekly_sheet_entries_week_idx").on(t.weekStart),
     index("weekly_sheet_entries_worker_idx").on(t.workerId),
   ],
+);
+
+export const payrollSnapshots = pgTable(
+  "payroll_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    weekStart: date("week_start", { mode: "string" }).notNull().unique(),
+    payload: jsonb("payload").notNull(),
+    savedBy: uuid("saved_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    savedAt: timestamp("saved_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [index("payroll_snapshots_week_idx").on(t.weekStart)],
 );
 
 export const sessions = pgTable(

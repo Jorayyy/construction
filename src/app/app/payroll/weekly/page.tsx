@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
-import { Fragment } from "react";
+import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { PrintButton } from "@/components/print-button";
 import { saveWeeklySheet } from "@/lib/actions/payroll";
 import { addDays } from "@/lib/attendance";
 import { requirePageUser } from "@/lib/auth/session";
-import { peso, todayManila } from "@/lib/format";
+import { db } from "@/lib/db";
+import { payrollSnapshots, users } from "@/lib/db/schema";
+import { formatDate, formatDateTime, formatTime, peso, todayManila } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { loadWeeklySheet, type WeeklySheetData } from "@/lib/weekly-sheet-data";
-import { weekStartOf, weekLabel } from "@/lib/weekly-sheet";
+import { weekStartOf, weekLabel, type WeeklySheetRow } from "@/lib/weekly-sheet";
 
-export const metadata: Metadata = { title: "Weekly payroll sheet" };
+export const metadata: Metadata = { title: "Weekly payroll" };
 export const instant = false;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,19 +30,27 @@ function inputValue(value: number): string {
   return String(Number(value.toFixed(2)));
 }
 
-function SheetInput({
+function minutesLabel(minutes: number): string {
+  if (!minutes) return "0m";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours ? `${hours}h ${rest}m` : `${rest}m`;
+}
+
+function MoneyInput({
+  id,
   name,
   value,
   label,
-  danger = false,
 }: {
+  id: string;
   name: string;
   value: number;
   label: string;
-  danger?: boolean;
 }) {
   return (
     <input
+      id={id}
       aria-label={label}
       name={name}
       type="number"
@@ -49,139 +59,208 @@ function SheetInput({
       step="0.01"
       required
       defaultValue={inputValue(value)}
-      className={danger ? "sheet-input text-danger" : "sheet-input"}
+      className="sheet-input font-mono"
     />
   );
 }
 
-function SheetTable({ data, editable }: { data: WeeklySheetData; editable: boolean }) {
+function WorkerCard({ row, editable }: { row: WeeklySheetRow; editable: boolean }) {
   return (
-    <table className="sheet-table">
-      <thead>
-        <tr>
-          <th rowSpan={2}>Name</th>
-          <th rowSpan={2}>CA / Liquidation</th>
-          {data.columns.map((column) => (
-            <th key={column.projectId} colSpan={2}>
-              {column.onsitePremium > 0 ? "Onsite " : "Offsite "}
-              {column.projectName}
-              <span className="block font-mono text-[10px] font-normal normal-case">{column.projectCode}</span>
-            </th>
-          ))}
-          <th colSpan={2}>Overtime</th>
-          <th rowSpan={2}>Allowance</th>
-          <th rowSpan={2}>Deduction</th>
-          <th rowSpan={2}>Total</th>
-          <th rowSpan={2}>Signature</th>
-        </tr>
-        <tr>
-          {data.columns.map((column) => (
-            <Fragment key={column.projectId}>
-              <th>Rate</th>
-              <th>Days</th>
-            </Fragment>
-          ))}
-          <th>Rate</th>
-          <th>Hours</th>
-        </tr>
-      </thead>
-      <tbody>
-        {data.rows.map((row) => {
-          const sites = new Map(row.sites.map((site) => [site.projectId, site]));
-          return (
-            <tr key={row.workerId}>
-              <th scope="row">
-                {row.workerName}
-                <span className="block font-mono text-[10px] font-normal text-ink-soft print:hidden">
-                  {row.workerCode} · base {peso(row.baseRate)}
-                </span>
-              </th>
-              <td className="num text-danger">
-                {editable ? (
-                  <SheetInput
-                    name={`ca:${row.workerId}`}
-                    value={row.caLiquidation}
-                    label={`CA or liquidation for ${row.workerName}`}
-                    danger
-                  />
-                ) : row.caLiquidation > 0 ? (
-                  peso(row.caLiquidation)
-                ) : (
-                  ""
-                )}
-              </td>
-              {data.columns.map((column) => {
-                const site = sites.get(column.projectId);
-                return (
-                  <Fragment key={column.projectId}>
-                    <td className="num">{site ? peso(site.rate) : ""}</td>
-                    <td className="num">{site ? qty(site.days) : ""}</td>
-                  </Fragment>
-                );
-              })}
-              <td className="num">{peso(row.overtimeRate)}</td>
-              <td className="num">
-                {editable ? (
-                  <SheetInput
-                    name={`ot:${row.workerId}`}
-                    value={row.overtimeHours}
-                    label={`Overtime hours for ${row.workerName}`}
-                  />
-                ) : row.overtimeHours > 0 ? (
-                  qty(row.overtimeHours)
-                ) : (
-                  ""
-                )}
-              </td>
-              <td className="num">
-                {editable ? (
-                  <SheetInput
-                    name={`allowance:${row.workerId}`}
-                    value={row.allowance}
-                    label={`Allowance for ${row.workerName}`}
-                  />
-                ) : (
-                  peso(row.allowance)
-                )}
-              </td>
-              <td className="num">
-                {editable ? (
-                  <SheetInput
-                    name={`deduction:${row.workerId}`}
-                    value={row.deduction}
-                    label={`Deduction for ${row.workerName}`}
-                  />
-                ) : row.deduction > 0 ? (
-                  `-${peso(row.deduction)}`
-                ) : (
-                  peso(0)
-                )}
-              </td>
-              <td className="num font-semibold">{peso(row.total)}</td>
-              <td className="sheet-signature" />
-            </tr>
-          );
-        })}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td>TOTAL</td>
-          <td className="num text-danger">{peso(data.totals.caLiquidation)}</td>
-          {data.totals.sites.map((site) => (
-            <Fragment key={site.projectId}>
-              <td className="num">{peso(site.basic)}</td>
-              <td className="num">{qty(site.days)}</td>
-            </Fragment>
-          ))}
-          <td className="num">{peso(data.totals.overtimePay)}</td>
-          <td className="num">{qty(data.totals.overtimeHours)}</td>
-          <td className="num">{peso(data.totals.allowance)}</td>
-          <td className="num">{data.totals.deduction > 0 ? `-${peso(data.totals.deduction)}` : peso(0)}</td>
-          <td className="num">{peso(data.totals.total)}</td>
-          <td className="sheet-signature" />
-        </tr>
-      </tfoot>
-    </table>
+    <article className="panel overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-4 py-4">
+        <div>
+          <h2 className="font-display text-xl font-semibold">{row.workerName}</h2>
+          <p className="mt-1 font-mono text-xs text-ink-soft">
+            {row.workerCode} · base {peso(row.baseRate)} · {row.dtr.length} approved day
+            {row.dtr.length === 1 ? "" : "s"}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-mono text-xs text-ink-soft">TOTAL PAY</p>
+          <p className="font-mono text-2xl font-semibold">{peso(row.total)}</p>
+        </div>
+      </div>
+
+      <dl className="grid gap-3 px-4 py-4 text-sm sm:grid-cols-3 xl:grid-cols-6">
+        <div>
+          <dt className="font-mono text-[11px] text-ink-soft">BASIC PAY</dt>
+          <dd className="font-mono font-semibold">{peso(row.basicPay)}</dd>
+        </div>
+        <div>
+          <dt className="font-mono text-[11px] text-ink-soft">LATE / UNDERTIME</dt>
+          <dd className={row.lateUndertimeDeduction > 0 ? "font-mono font-semibold text-danger" : "font-mono font-semibold"}>
+            {row.lateUndertimeDeduction > 0 ? `-${peso(row.lateUndertimeDeduction)}` : peso(0)}
+          </dd>
+        </div>
+        <div>
+          <dt className="font-mono text-[11px] text-ink-soft">OVERTIME</dt>
+          <dd className="font-mono font-semibold">
+            {peso(row.overtimePay)}
+            <span className="block text-[11px] font-normal text-ink-soft">
+              {qty(row.overtimeHours)} h × {peso(row.overtimeRate)}
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt className="font-mono text-[11px] text-ink-soft">ALLOWANCE</dt>
+          <dd className="font-mono font-semibold">{peso(row.allowance)}</dd>
+        </div>
+        <div>
+          <dt className="font-mono text-[11px] text-ink-soft">DEDUCTION</dt>
+          <dd className="font-mono font-semibold">
+            {row.deduction > 0 ? `-${peso(row.deduction)}` : peso(0)}
+          </dd>
+        </div>
+        <div>
+          <dt className="font-mono text-[11px] text-ink-soft">CA / LIQUIDATION</dt>
+          <dd className="font-mono font-semibold text-ink-soft">
+            {row.caLiquidation > 0 ? peso(row.caLiquidation) : peso(0)}
+            <span className="block text-[11px] font-normal">memo only</span>
+          </dd>
+        </div>
+      </dl>
+
+      {editable ? (
+        <div className="grid gap-3 border-t border-line bg-paper px-4 py-4 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
+          <div>
+            <label htmlFor={`ot-${row.workerId}`} className="field-label">
+              Overtime hours
+            </label>
+            <MoneyInput
+              id={`ot-${row.workerId}`}
+              name={`ot:${row.workerId}`}
+              value={row.overtimeHours}
+              label={`Overtime hours for ${row.workerName}`}
+            />
+            <span className="field-help">Manual only. Base ÷ 8 = {peso(row.overtimeRate)} / hour.</span>
+          </div>
+          <div>
+            <label htmlFor={`allowance-${row.workerId}`} className="field-label">
+              Allowance (₱)
+            </label>
+            <MoneyInput
+              id={`allowance-${row.workerId}`}
+              name={`allowance:${row.workerId}`}
+              value={row.allowance}
+              label={`Allowance for ${row.workerName}`}
+            />
+          </div>
+          <div>
+            <label htmlFor={`deduction-${row.workerId}`} className="field-label">
+              Deduction (₱)
+            </label>
+            <MoneyInput
+              id={`deduction-${row.workerId}`}
+              name={`deduction:${row.workerId}`}
+              value={row.deduction}
+              label={`Deduction for ${row.workerName}`}
+            />
+          </div>
+          <div>
+            <label htmlFor={`ca-${row.workerId}`} className="field-label">
+              CA / liquidation (₱)
+            </label>
+            <MoneyInput
+              id={`ca-${row.workerId}`}
+              name={`ca:${row.workerId}`}
+              value={row.caLiquidation}
+              label={`CA or liquidation for ${row.workerName}`}
+            />
+            <span className="field-help">Memo only; not added to total.</span>
+          </div>
+        </div>
+      ) : null}
+
+      <details className="group border-t border-line">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-sm font-semibold">
+          <span>
+            Daily DTR <span className="font-normal text-ink-soft">({row.dtr.length} day{row.dtr.length === 1 ? "" : "s"})</span>
+          </span>
+          <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Show details</span>
+          <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Hide details</span>
+        </summary>
+        <div className="overflow-x-auto border-t border-line">
+          <table className="sheet-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Project</th>
+                <th>Schedule</th>
+                <th>In</th>
+                <th>Out</th>
+                <th>Late</th>
+                <th>Undertime</th>
+                <th>Day rate</th>
+                <th>Late / UT</th>
+                <th>Net day</th>
+              </tr>
+            </thead>
+            <tbody>
+              {row.dtr.map((day) => (
+                <tr key={`${day.workDate}:${day.projectId}`}>
+                  <td className="whitespace-nowrap">{formatDate(day.workDate)}</td>
+                  <td>
+                    {day.projectName}
+                    <span className="block font-mono text-[10px] text-ink-soft">{day.projectCode}</span>
+                  </td>
+                  <td className="whitespace-nowrap">
+                    {day.hasSchedule && day.scheduleLabel ? (
+                      day.scheduleLabel
+                    ) : (
+                      <span className="text-warn">No schedule</span>
+                    )}
+                  </td>
+                  <td className="num">{formatTime(day.firstIn)}</td>
+                  <td className="num">{formatTime(day.lastOut)}</td>
+                  <td className="num">{minutesLabel(day.lateMinutes)}</td>
+                  <td className="num">{minutesLabel(day.undertimeMinutes)}</td>
+                  <td className="num">{peso(day.rate)}</td>
+                  <td className="num text-danger">
+                    {day.deduction > 0 ? `-${peso(day.deduction)}` : peso(0)}
+                  </td>
+                  <td className="num font-semibold">{peso(day.rate - day.deduction)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </article>
+  );
+}
+
+function TotalsStrip({ data }: { data: WeeklySheetData }) {
+  return (
+    <section aria-label="Payroll totals" className="panel grid gap-3 p-4 text-sm sm:grid-cols-3 xl:grid-cols-6">
+      <div>
+        <p className="font-mono text-[11px] text-ink-soft">WORKERS</p>
+        <p className="font-mono text-lg font-semibold">{data.rows.length}</p>
+      </div>
+      <div>
+        <p className="font-mono text-[11px] text-ink-soft">BASIC PAY</p>
+        <p className="font-mono text-lg font-semibold">{peso(data.totals.basicPay)}</p>
+      </div>
+      <div>
+        <p className="font-mono text-[11px] text-ink-soft">LATE / UNDERTIME</p>
+        <p className="font-mono text-lg font-semibold">
+          {data.totals.lateUndertimeDeduction > 0 ? `-${peso(data.totals.lateUndertimeDeduction)}` : peso(0)}
+        </p>
+      </div>
+      <div>
+        <p className="font-mono text-[11px] text-ink-soft">OVERTIME</p>
+        <p className="font-mono text-lg font-semibold">{peso(data.totals.overtimePay)}</p>
+      </div>
+      <div>
+        <p className="font-mono text-[11px] text-ink-soft">ALLOWANCE / DEDUCTION</p>
+        <p className="font-mono text-lg font-semibold">
+          {peso(data.totals.allowance - data.totals.deduction)}
+        </p>
+      </div>
+      <div>
+        <p className="font-mono text-[11px] text-ink-soft">TOTAL PAY</p>
+        <p className="font-mono text-lg font-semibold">{peso(data.totals.total)}</p>
+      </div>
+    </section>
   );
 }
 
@@ -203,11 +282,11 @@ export default async function WeeklyPayrollSheetPage({
     return (
       <section className="panel flex flex-col gap-4 p-5 sm:p-6">
         <div>
-          <h1 className="font-display text-3xl font-semibold">Weekly payroll sheet</h1>
+          <h1 className="font-display text-3xl font-semibold">Weekly payroll</h1>
           <p className="mt-1 font-mono text-sm text-ink-soft">{weekLabel(weekStart)}</p>
         </div>
         <p role="alert" className="form-error">
-          The weekly sheet could not be loaded from the database. Nothing was changed.
+          The weekly preview could not be loaded from the database. Nothing was changed.
         </p>
         <p className="text-[15px] text-ink-soft">
           Try again. If this keeps happening, check that the database is reachable and its migrations are up to date.
@@ -224,14 +303,30 @@ export default async function WeeklyPayrollSheetPage({
     );
   }
 
+  const [snapshot] = await db
+    .select({ savedAt: payrollSnapshots.savedAt, savedByName: users.fullName })
+    .from(payrollSnapshots)
+    .innerJoin(users, eq(users.id, payrollSnapshots.savedBy))
+    .where(eq(payrollSnapshots.weekStart, data.weekStart))
+    .limit(1);
+
+  const missingSchedules = [
+    ...new Map(
+      data.rows
+        .flatMap((row) => row.dtr)
+        .filter((day) => !day.hasSchedule)
+        .map((day) => [day.projectId, { code: day.projectCode, name: day.projectName }]),
+    ).values(),
+  ];
+
   return (
     <div className="flex flex-col gap-6 print:gap-0">
       <header className="print:hidden">
-        <h1 className="font-display text-3xl font-semibold">Weekly payroll sheet</h1>
-        <p className="mt-1 max-w-3xl text-[15px] text-ink-soft">
-          Sun–Sat crew sheet for approved attendance. Rate = worker base daily rate + project onsite premium. Overtime
-          rate = base ÷ 8. Allowance and deduction default from active project line items and can be edited per worker.
-          CA / Liquidation is memo only and is not added to the total.
+        <h1 className="font-display text-3xl font-semibold">Weekly payroll</h1>
+        <p className="mt-1 max-w-4xl text-[15px] text-ink-soft">
+          Pick a Sun–Sat week, then generate the live preview from approved attendance. Only workers with approved days
+          appear. Rate = worker base daily rate + project onsite premium. Late and undertime are deducted per minute
+          against the project or assignment schedule, with no grace period. Overtime is manual at base ÷ 8.
         </p>
       </header>
 
@@ -250,7 +345,7 @@ export default async function WeeklyPayrollSheetPage({
             />
           </div>
           <button type="submit" className="btn btn-ink">
-            View week
+            Generate preview
           </button>
         </form>
         <Link href={`/app/payroll/weekly?start=${addDays(data.weekStart, -7)}`} className="btn">
@@ -263,37 +358,78 @@ export default async function WeeklyPayrollSheetPage({
           This week
         </Link>
         <PrintButton />
+        {snapshot ? (
+          <p className="w-full font-mono text-xs text-ink-soft">
+            Last snapshot: {formatDateTime(snapshot.savedAt)} by {snapshot.savedByName}. Snapshots are for printing and
+            records; this preview is always recalculated live.
+          </p>
+        ) : (
+          <p className="w-full font-mono text-xs text-ink-soft">
+            No snapshot saved for this week yet. The preview is always recalculated live.
+          </p>
+        )}
       </div>
 
       <section className="panel overflow-hidden print:border-0">
         <div className="border-b border-line px-4 py-4 text-center print:border-b-2 print:border-black">
-          <h2 className="font-display text-2xl font-bold tracking-wide uppercase">Weekly Payroll Sheet</h2>
+          <h2 className="font-display text-2xl font-bold tracking-wide uppercase">Weekly Payroll Preview</h2>
           <p className="font-mono text-sm">{weekLabel(data.weekStart)}</p>
+          <p className="mt-1 font-mono text-xs text-ink-soft print:hidden">
+            {data.rows.length} worker{data.rows.length === 1 ? "" : "s"} with approved attendance
+          </p>
         </div>
+
+        {missingSchedules.length > 0 ? (
+          <div className="border-b border-line px-4 py-3 print:hidden">
+            <p role="note" className="text-sm text-warn">
+              Late and undertime were not computed for{" "}
+              {missingSchedules.map((project, index) => (
+                <span key={project.code}>
+                  {index > 0 ? ", " : ""}
+                  <Link href="/app/projects" className="underline">
+                    {project.name} ({project.code})
+                  </Link>
+                </span>
+              ))}
+              . Set shift times on each project page.
+            </p>
+          </div>
+        ) : null}
 
         {data.rows.length === 0 ? (
           <p className="px-4 py-8 text-center text-[15px] text-ink-soft">
-            No approved attendance days for this week. Approve days on the attendance page first.
+            No approved attendance days for this week.{" "}
+            <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
+              Approve days on the attendance page
+            </Link>{" "}
+            first.
           </p>
         ) : canWrite ? (
           <ActionForm
             action={saveWeeklySheet}
-            submitLabel="Save sheet entries"
-            pendingLabel="Saving..."
+            submitLabel="Save snapshot"
+            pendingLabel="Saving snapshot..."
             className="flex flex-col gap-4 p-4 print:p-0"
             submitClassName="btn btn-primary self-start print:hidden"
           >
             <input type="hidden" name="weekStart" value={data.weekStart} />
-            <div className="overflow-x-auto print:overflow-visible">
-              <SheetTable data={data} editable />
+            <div className="flex flex-col gap-4">
+              {data.rows.map((row) => (
+                <WorkerCard key={row.workerId} row={row} editable />
+              ))}
             </div>
+            <TotalsStrip data={data} />
             <p className="text-xs text-ink-soft print:hidden">
-              Save changes first, then print or save as PDF. The signature column stays blank for wet signing.
+              Saving stores the OT, allowance, deduction, and CA adjustments and a snapshot of this preview for printing
+              and records. The preview itself always recalculates from current attendance.
             </p>
           </ActionForm>
         ) : (
-          <div className="overflow-x-auto p-4 print:overflow-visible print:p-0">
-            <SheetTable data={data} editable={false} />
+          <div className="flex flex-col gap-4 p-4 print:p-0">
+            {data.rows.map((row) => (
+              <WorkerCard key={row.workerId} row={row} editable={false} />
+            ))}
+            <TotalsStrip data={data} />
           </div>
         )}
       </section>

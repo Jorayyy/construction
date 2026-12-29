@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { AssignmentRateFields } from "@/components/assignment-rate-fields";
+import { ScheduleFields } from "@/components/schedule-fields";
 import {
   createAssignment,
   createPayComponent,
@@ -79,6 +80,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         dailyRate: projectAssignments.dailyRate,
         startDate: projectAssignments.startDate,
         endDate: projectAssignments.endDate,
+        overrideShiftStart: projectAssignments.overrideShiftStart,
+        overrideShiftEnd: projectAssignments.overrideShiftEnd,
+        overrideBreakStart: projectAssignments.overrideBreakStart,
+        overrideBreakEnd: projectAssignments.overrideBreakEnd,
       })
       .from(projectAssignments)
       .innerJoin(users, eq(users.id, projectAssignments.workerId))
@@ -230,6 +235,17 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   />
                   <span className="field-help">Added to the worker&apos;s base rate on the weekly payroll sheet. Use 0 for offsite, 100 for onsite.</span>
                 </div>
+                <ScheduleFields
+                  idPrefix="project-edit"
+                  defaults={{
+                    shiftStart: project.shiftStart,
+                    shiftEnd: project.shiftEnd,
+                    breakStart: project.breakStart,
+                    breakEnd: project.breakEnd,
+                  }}
+                  legend="Work schedule"
+                  hint="Payroll uses this shift to deduct late and undertime per minute with no grace period. Break is unpaid."
+                />
               </ActionForm>
 
               <div className="mt-6 border-t border-line pt-4">
@@ -288,6 +304,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 <dt className="font-mono text-xs text-ink-soft">ONSITE PREMIUM</dt>
                 <dd className="font-mono">{peso(project.onsitePremium)} / day</dd>
               </div>
+              <div>
+                <dt className="font-mono text-xs text-ink-soft">WORK SCHEDULE</dt>
+                <dd className="font-mono">
+                  {project.shiftStart && project.shiftEnd
+                    ? `${project.shiftStart}–${project.shiftEnd}${
+                        project.breakStart && project.breakEnd
+                          ? ` · break ${project.breakStart}–${project.breakEnd}`
+                          : ""
+                      }`
+                    : "Not set"}
+                </dd>
+              </div>
               <p className="text-sm text-ink-soft sm:col-span-2">Only an owner or engineer can edit project details.</p>
             </dl>
           )}
@@ -322,7 +350,16 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       </div>
                       <p className="font-mono text-sm">{peso(a.dailyRate)} / day</p>
                     </div>
-                    <p className="font-mono text-xs text-ink-soft">Since {formatDate(a.startDate)}</p>
+                    <p className="font-mono text-xs text-ink-soft">
+                      Since {formatDate(a.startDate)}
+                      {a.overrideShiftStart && a.overrideShiftEnd
+                        ? ` · override ${a.overrideShiftStart}–${a.overrideShiftEnd}${
+                            a.overrideBreakStart && a.overrideBreakEnd
+                              ? ` · break ${a.overrideBreakStart}–${a.overrideBreakEnd}`
+                              : ""
+                          }`
+                        : ""}
+                    </p>
                     {canWrite ? (
                       <ActionForm
                         action={endAssignment}

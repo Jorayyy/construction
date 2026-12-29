@@ -56,13 +56,31 @@ export type WeeklySheetSite = {
   basic: number;
 };
 
+export type WeeklyDtrDay = {
+  workDate: string;
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  rate: number;
+  firstIn: Date;
+  lastOut: Date;
+  hours: number;
+  scheduleLabel: string | null;
+  hasSchedule: boolean;
+  lateMinutes: number;
+  undertimeMinutes: number;
+  deduction: number;
+};
+
 export type WeeklySheetRow = {
   workerId: string;
   workerName: string;
   workerCode: string;
   baseRate: number;
   sites: WeeklySheetSite[];
+  dtr: WeeklyDtrDay[];
   basicPay: number;
+  lateUndertimeDeduction: number;
   overtimeRate: number;
   overtimeHours: number;
   overtimePay: number;
@@ -76,6 +94,8 @@ export type WeeklySheetRow = {
 
 export type WeeklySheetTotals = {
   caLiquidation: number;
+  basicPay: number;
+  lateUndertimeDeduction: number;
   sites: { projectId: string; days: number; basic: number }[];
   overtimeHours: number;
   overtimePay: number;
@@ -89,6 +109,8 @@ export function computeWeeklySheetRow(input: {
   sites: WeeklySheetSiteInput[];
   componentsByProject: Map<string, PayComponentLike[]>;
   entry: WeeklySheetEntryInput | null;
+  lateUndertimeDeduction?: number;
+  dtr?: WeeklyDtrDay[];
 }): WeeklySheetRow {
   const sites: WeeklySheetSite[] = [];
   let basicPay = 0;
@@ -127,6 +149,7 @@ export function computeWeeklySheetRow(input: {
   const allowance = input.entry ? round2(input.entry.allowance) : defaultAllowance;
   const deduction = input.entry ? round2(input.entry.deduction) : defaultDeduction;
   const caLiquidation = round2(input.entry?.caLiquidation ?? 0);
+  const lateUndertimeDeduction = round2(input.lateUndertimeDeduction ?? 0);
 
   return {
     workerId: input.worker.id,
@@ -134,7 +157,9 @@ export function computeWeeklySheetRow(input: {
     workerCode: input.worker.workerCode,
     baseRate: round2(input.worker.baseRate),
     sites,
+    dtr: input.dtr ?? [],
     basicPay,
+    lateUndertimeDeduction,
     overtimeRate,
     overtimeHours,
     overtimePay,
@@ -143,7 +168,7 @@ export function computeWeeklySheetRow(input: {
     allowance,
     deduction,
     caLiquidation,
-    total: round2(basicPay + overtimePay + allowance - deduction),
+    total: round2(basicPay - lateUndertimeDeduction + overtimePay + allowance - deduction),
   };
 }
 
@@ -153,6 +178,8 @@ export function computeWeeklySheetTotals(
 ): WeeklySheetTotals {
   const siteTotals = new Map(columns.map((c) => [c.projectId, { projectId: c.projectId, days: 0, basic: 0 }]));
   let caLiquidation = 0;
+  let basicPay = 0;
+  let lateUndertimeDeduction = 0;
   let overtimeHours = 0;
   let overtimePay = 0;
   let allowance = 0;
@@ -161,6 +188,8 @@ export function computeWeeklySheetTotals(
 
   for (const row of rows) {
     caLiquidation += row.caLiquidation;
+    basicPay += row.basicPay;
+    lateUndertimeDeduction += row.lateUndertimeDeduction;
     overtimeHours += row.overtimeHours;
     overtimePay += row.overtimePay;
     allowance += row.allowance;
@@ -176,6 +205,8 @@ export function computeWeeklySheetTotals(
 
   return {
     caLiquidation: round2(caLiquidation),
+    basicPay: round2(basicPay),
+    lateUndertimeDeduction: round2(lateUndertimeDeduction),
     sites: columns.map((c) => {
       const target = siteTotals.get(c.projectId)!;
       return { projectId: c.projectId, days: round2(target.days), basic: round2(target.basic) };

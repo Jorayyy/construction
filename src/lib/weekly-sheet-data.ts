@@ -1,22 +1,25 @@
 import "server-only";
-import { and, asc, eq, gte, lte, lt } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, lt, or } from "drizzle-orm";
 import { addDays, manilaDateKey, manilaDayRange, round2, summarizeDay, type PunchLike } from "@/lib/attendance";
 import { db } from "@/lib/db";
 import {
   attendancePunches,
   attendanceReviews,
   payComponents,
+  projectAssignments,
   projects,
   users,
   weeklySheetEntries,
   workers,
 } from "@/lib/db/schema";
 import type { PayComponentLike } from "@/lib/payroll";
+import { computeScheduleDay, scheduleLabel, type WorkSchedule } from "@/lib/schedule";
 import {
   computeWeeklySheetRow,
   computeWeeklySheetTotals,
   weekEndOf,
   weekStartOf,
+  type WeeklyDtrDay,
   type WeeklySheetProjectColumn,
   type WeeklySheetRow,
   type WeeklySheetTotals,
@@ -36,7 +39,7 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
   const { start } = manilaDayRange(weekStart);
   const { end } = manilaDayRange(addDays(weekStart, 7));
 
-  const [punches, reviews, workerRows, projectRows, componentRows, entryRows] = await Promise.all([
+  const [punches, reviews, workerRows, projectRows, componentRows, entryRows, assignmentRows] = await Promise.all([
     db
       .select({
         workerId: attendancePunches.workerId,
@@ -73,6 +76,10 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
         code: projects.code,
         name: projects.name,
         onsitePremium: projects.onsitePremium,
+        shiftStart: projects.shiftStart,
+        shiftEnd: projects.shiftEnd,
+        breakStart: projects.breakStart,
+        breakEnd: projects.breakEnd,
       })
       .from(projects),
     db
@@ -87,6 +94,24 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
       .where(eq(payComponents.isActive, true))
       .orderBy(asc(payComponents.name)),
     db.select().from(weeklySheetEntries).where(eq(weeklySheetEntries.weekStart, weekStart)),
+    db
+      .select({
+        projectId: projectAssignments.projectId,
+        workerId: projectAssignments.workerId,
+        startDate: projectAssignments.startDate,
+        endDate: projectAssignments.endDate,
+        overrideShiftStart: projectAssignments.overrideShiftStart,
+        overrideShiftEnd: projectAssignments.overrideShiftEnd,
+        overrideBreakStart: projectAssignments.overrideBreakStart,
+        overrideBreakEnd: projectAssignments.overrideBreakEnd,
+      })
+      .from(projectAssignments)
+      .where(
+        and(
+          lte(projectAssignments.startDate, weekEnd),
+          or(isNull(projectAssignments.endDate), gte(projectAssignments.endDate, weekStart)),
+        ),
+      ),
   ]);
 
   const latestReview = new Map<string, "approved" | "flagged">();
@@ -112,10 +137,26 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
   }
 
   const approvedByWorker = new Map<string, Map<string, { days: number; hours: number }>>();
+  const approvedDays: {
+    workerId: string;
+    projectId: string;
+    day: string;
+    firstIn: Date;
+    lastOut: Date;
+    hours: number;
+  }[] = [];
   for (const slot of punchesBySlot.values()) {
     if (latestReview.get(`${slot.workerId}:${slot.projectId}:${slot.day}`) !== "approved") continue;
     const summary = summarizeDay(slot.day, slot.punches);
     if (!summary || !summary.firstIn || !summary.lastOut || summary.hours <= 0) continue;
+    approvedDays.push({
+      workerId: slot.workerId,
+      projectId: slot.projectId,
+      day: slot.day,
+      firstIn: summary.firstIn,
+      lastOut: summary.lastOut,
+      hours: summary.hours,
+    });
     let byProject = approvedByWorker.get(slot.workerId);
     if (!byProject) {
       byProject = new Map();
@@ -141,6 +182,80 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
     componentsByProject.set(component.projectId, list);
   }
   const entryByWorker = new Map(entryRows.map((e) => [e.workerId, e]));
+  const assignmentsByWorkerProject = new Map<string, typeof assignmentRows>();
+  for (const assignment of assignmentRows) {
+    const key = `${assignment.workerId}:${assignment.projectId}`;
+    const list = assignmentsByWorkerProject.get(key) ?? [];
+    list.push(assignment);
+    assignmentsByWorkerProject.set(key, list);
+  }
+
+  const scheduleFor = (workerId: string, projectId: string, day: string): WorkSchedule | null => {
+    const assignment = (assignmentsByWorkerProject.get(`${workerId}:${projectId}`) ?? [])
+      .filter((a) => a.startDate <= day && (!a.endDate || a.endDate >= day))
+      .sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+    if (assignment?.overrideShiftStart && assignment.overrideShiftEnd) {
+      return {
+        shiftStart: assignment.overrideShiftStart,
+        shiftEnd: assignment.overrideShiftEnd,
+        breakStart: assignment.overrideBreakStart,
+        breakEnd: assignment.overrideBreakEnd,
+      };
+    }
+    const project = projectById.get(projectId);
+    if (project?.shiftStart && project.shiftEnd) {
+      return {
+        shiftStart: project.shiftStart,
+        shiftEnd: project.shiftEnd,
+        breakStart: project.breakStart,
+        breakEnd: project.breakEnd,
+      };
+    }
+    return null;
+  };
+
+  const dtrByWorker = new Map<string, WeeklyDtrDay[]>();
+  const lateByWorker = new Map<string, number>();
+  for (const day of approvedDays) {
+    const worker = workerById.get(day.workerId);
+    const project = projectById.get(day.projectId);
+    if (!worker || !project) continue;
+    const rate = round2(Number(worker.baseRate) + Number(project.onsitePremium));
+    const schedule = scheduleFor(day.workerId, day.projectId, day.day);
+    const dayStart = manilaDayRange(day.day).start.getTime();
+    const calc = computeScheduleDay({
+      schedule,
+      firstInMin: (day.firstIn.getTime() - dayStart) / 60000,
+      lastOutMin: (day.lastOut.getTime() - dayStart) / 60000,
+      dailyRate: rate,
+    });
+    const list = dtrByWorker.get(day.workerId) ?? [];
+    list.push({
+      workDate: day.day,
+      projectId: project.id,
+      projectCode: project.code,
+      projectName: project.name,
+      rate,
+      firstIn: day.firstIn,
+      lastOut: day.lastOut,
+      hours: round2(day.hours),
+      scheduleLabel: schedule ? scheduleLabel(schedule) : null,
+      hasSchedule: calc.hasSchedule,
+      lateMinutes: calc.lateMinutes,
+      undertimeMinutes: calc.undertimeMinutes,
+      deduction: calc.deduction,
+    });
+    dtrByWorker.set(day.workerId, list);
+    lateByWorker.set(day.workerId, round2((lateByWorker.get(day.workerId) ?? 0) + calc.deduction));
+  }
+  for (const list of dtrByWorker.values()) {
+    list.sort(
+      (a, b) =>
+        a.workDate.localeCompare(b.workDate) ||
+        a.projectCode.localeCompare(b.projectCode) ||
+        a.projectName.localeCompare(b.projectName),
+    );
+  }
 
   const usedProjectIds = new Set<string>();
   for (const byProject of approvedByWorker.values()) {
@@ -198,6 +313,8 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
               caLiquidation: Number(entry.caLiquidation),
             }
           : null,
+        lateUndertimeDeduction: lateByWorker.get(workerId) ?? 0,
+        dtr: dtrByWorker.get(workerId) ?? [],
       }),
     );
   }

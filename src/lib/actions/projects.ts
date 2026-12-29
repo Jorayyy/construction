@@ -22,6 +22,7 @@ import {
 function revalidateProject(projectId: string) {
   revalidatePath("/app/projects");
   revalidatePath(`/app/projects/${projectId}`);
+  revalidatePath("/app/payroll/weekly");
   revalidatePath("/app");
 }
 
@@ -42,6 +43,10 @@ export async function createProject(_prev: ActionResult | null, formData: FormDa
           longitude: input.longitude,
           geofenceRadiusM: input.geofenceRadiusM,
           onsitePremium: input.onsitePremium.toFixed(2),
+          shiftStart: input.shiftStart,
+          shiftEnd: input.shiftEnd,
+          breakStart: input.breakStart,
+          breakEnd: input.breakEnd,
           createdBy: actor.id,
         })
         .returning({ id: projects.id });
@@ -58,6 +63,10 @@ export async function createProject(_prev: ActionResult | null, formData: FormDa
           longitude: input.longitude,
           geofenceRadiusM: input.geofenceRadiusM,
           onsitePremium: input.onsitePremium.toFixed(2),
+          shiftStart: input.shiftStart,
+          shiftEnd: input.shiftEnd,
+          breakStart: input.breakStart,
+          breakEnd: input.breakEnd,
         },
       });
       return project.id;
@@ -90,6 +99,10 @@ export async function updateProject(_prev: ActionResult | null, formData: FormDa
         longitude: input.longitude,
         geofenceRadiusM: input.geofenceRadiusM,
         onsitePremium: input.onsitePremium.toFixed(2),
+        shiftStart: input.shiftStart,
+        shiftEnd: input.shiftEnd,
+        breakStart: input.breakStart,
+        breakEnd: input.breakEnd,
       };
       const changes: Record<string, { from: unknown; to: unknown }> = {};
       for (const key of Object.keys(next) as (keyof typeof next)[]) {
@@ -217,6 +230,10 @@ export async function createAssignment(_prev: ActionResult | null, formData: For
           workerId: input.workerId,
           dailyRate: input.dailyRate.toFixed(2),
           startDate: input.startDate,
+          overrideShiftStart: input.overrideShiftStart,
+          overrideShiftEnd: input.overrideShiftEnd,
+          overrideBreakStart: input.overrideBreakStart,
+          overrideBreakEnd: input.overrideBreakEnd,
           createdBy: actor.id,
         })
         .returning({ id: projectAssignments.id });
@@ -231,6 +248,10 @@ export async function createAssignment(_prev: ActionResult | null, formData: For
           workerId: input.workerId,
           dailyRate: input.dailyRate.toFixed(2),
           startDate: input.startDate,
+          overrideShiftStart: input.overrideShiftStart,
+          overrideShiftEnd: input.overrideShiftEnd,
+          overrideBreakStart: input.overrideBreakStart,
+          overrideBreakEnd: input.overrideBreakEnd,
         },
       });
     });

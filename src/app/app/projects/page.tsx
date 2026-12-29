@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { asc, count, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { ScheduleFields } from "@/components/schedule-fields";
 import { createProject, deleteProject } from "@/lib/actions/projects";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
@@ -243,6 +244,11 @@ export default async function ProjectsPage({
                 />
                 <span className="field-help">Added to the worker&apos;s base rate on the weekly payroll sheet. Use 0 for offsite, 100 for onsite.</span>
               </div>
+              <ScheduleFields
+                idPrefix="project"
+                legend="Work schedule"
+                hint="Set shift times so payroll can compute late and undertime. Break is unpaid and optional. Each project sets its own schedule."
+              />
             </ActionForm>
           </section>
         ) : null}

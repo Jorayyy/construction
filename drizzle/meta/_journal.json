@@ -43,6 +43,13 @@
       "when": 1798561484599,
       "tag": "0005_clever_zzzax",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798562789431,
+      "tag": "0006_cheerful_rictor",
+      "breakpoints": true
     }
   ]
 }

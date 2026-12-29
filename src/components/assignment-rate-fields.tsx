@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { ScheduleFields } from "@/components/schedule-fields";
 
 type WorkerOption = { id: string; label: string; baseRate: string };
 
@@ -68,6 +69,12 @@ export function AssignmentRateFields({
       <span className="field-help">
         Prefilled from the worker&apos;s base daily rate. Change it for this project if needed.
       </span>
+      <ScheduleFields
+        idPrefix="assign"
+        namePrefix="override"
+        legend="Schedule override (optional)"
+        hint="Leave blank to follow the project schedule. To override, set both shift times; break is optional."
+      />
     </>
   );
 }
