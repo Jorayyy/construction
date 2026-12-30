@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { WeekPicker } from "@/components/week-picker";
 import { WeeklyPrintModal } from "@/components/weekly-print-modal";
 import { saveWeeklySheet } from "@/lib/actions/payroll";
 import { addDays } from "@/lib/attendance";
@@ -340,16 +341,8 @@ export default async function WeeklyPayrollSheetPage({
         <div className="flex flex-wrap items-end gap-3">
           <form method="get" action="/app/payroll/weekly" className="flex flex-wrap items-end gap-3">
             <div>
-              <label htmlFor="week-start" className="field-label">
-                Week starting (Sunday)
-              </label>
-              <input
-                id="week-start"
-                name="start"
-                type="date"
-                defaultValue={data.weekStart}
-                className="field-input w-auto"
-              />
+              <span className="field-label">Week starting (Sunday)</span>
+              <WeekPicker weekStart={data.weekStart} label={weekLabel(data.weekStart)} />
             </div>
             <button type="submit" className="btn btn-ink">
               Generate preview
