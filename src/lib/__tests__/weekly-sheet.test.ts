@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PayComponentLike } from "../payroll";
 import { weeklySheetEntrySchema } from "../validation";
 import {
+  assignedProjectOn,
   computeWeeklySheetRow,
   computeWeeklySheetTotals,
   weekEndOf,
@@ -138,5 +139,37 @@ describe("weekly sheet computation", () => {
       weeklySheetEntrySchema.safeParse({ overtimeHours: "12", allowance: "", deduction: "500", caLiquidation: "0" })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("assignedProjectOn", () => {
+  it("returns the project covering the day, including endpoints", () => {
+    const assignments = [{ projectId: "A", startDate: "2026-12-07", endDate: "2026-12-09" }];
+    expect(assignedProjectOn(assignments, "2026-12-06")).toBeNull();
+    expect(assignedProjectOn(assignments, "2026-12-07")).toBe("A");
+    expect(assignedProjectOn(assignments, "2026-12-09")).toBe("A");
+    expect(assignedProjectOn(assignments, "2026-12-10")).toBeNull();
+  });
+
+  it("treats an open-ended assignment as covering later days", () => {
+    const assignments = [{ projectId: "A", startDate: "2026-12-07", endDate: null }];
+    expect(assignedProjectOn(assignments, "2026-12-20")).toBe("A");
+  });
+
+  it("picks the project per day when a worker moves mid-week", () => {
+    const assignments = [
+      { projectId: "A", startDate: "2026-12-01", endDate: "2026-12-08" },
+      { projectId: "B", startDate: "2026-12-09", endDate: null },
+    ];
+    expect(assignedProjectOn(assignments, "2026-12-08")).toBe("A");
+    expect(assignedProjectOn(assignments, "2026-12-09")).toBe("B");
+  });
+
+  it("prefers the newer open assignment when old ones were never ended", () => {
+    const assignments = [
+      { projectId: "A", startDate: "2026-12-01", endDate: null },
+      { projectId: "B", startDate: "2026-12-07", endDate: null },
+    ];
+    expect(assignedProjectOn(assignments, "2026-12-08")).toBe("B");
   });
 });

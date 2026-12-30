@@ -69,7 +69,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
     })
     .from(projectAssignments)
     .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
-    .where(eq(projectAssignments.workerId, id))
+    .where(and(eq(projectAssignments.workerId, id), isNull(projectAssignments.deletedAt)))
     .orderBy(desc(projectAssignments.startDate), asc(projectAssignments.id));
 
   const openAssignments = assignments.filter((a) => !a.endDate);

@@ -105,7 +105,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       .from(projectAssignments)
       .innerJoin(users, eq(users.id, projectAssignments.workerId))
       .innerJoin(workers, eq(workers.userId, projectAssignments.workerId))
-      .where(eq(projectAssignments.projectId, id))
+      .where(and(eq(projectAssignments.projectId, id), isNull(projectAssignments.deletedAt)))
       .orderBy(asc(workers.workerCode), desc(projectAssignments.startDate)),
     db
       .select()

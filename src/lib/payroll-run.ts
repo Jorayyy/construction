@@ -25,6 +25,7 @@ export async function buildPayrollItems(
         eq(projectAssignments.projectId, input.projectId),
         lte(projectAssignments.startDate, input.periodEnd),
         or(isNull(projectAssignments.endDate), gte(projectAssignments.endDate, input.periodStart)),
+        isNull(projectAssignments.deletedAt),
         isNull(workers.deletedAt),
       ),
     )

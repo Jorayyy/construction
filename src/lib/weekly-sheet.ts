@@ -29,6 +29,32 @@ export function weekLabel(weekStart: string): string {
   return `${MONTHS[start.month - 1]} ${start.day}, ${start.year} \u2013 ${MONTHS[end.month - 1]} ${end.day}, ${end.year}`;
 }
 
+export type WeeklyAssignmentSpan = {
+  projectId: string;
+  startDate: string;
+  endDate: string | null;
+};
+
+export function assignedProjectOn(assignments: WeeklyAssignmentSpan[], day: string): string | null {
+  let best: WeeklyAssignmentSpan | null = null;
+  for (const assignment of assignments) {
+    if (assignment.startDate > day) continue;
+    if (assignment.endDate && assignment.endDate < day) continue;
+    if (
+      !best ||
+      assignment.startDate > best.startDate ||
+      (assignment.startDate === best.startDate &&
+        ((assignment.endDate === null && best.endDate !== null) ||
+          (assignment.endDate !== null &&
+            best.endDate !== null &&
+            assignment.endDate > best.endDate)))
+    ) {
+      best = assignment;
+    }
+  }
+  return best?.projectId ?? null;
+}
+
 export type WeeklySheetProjectColumn = {
   projectId: string;
   projectCode: string;

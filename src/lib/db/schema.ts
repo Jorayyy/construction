@@ -126,6 +126,7 @@ export const projectAssignments = pgTable(
     overrideShiftEnd: text("override_shift_end"),
     overrideBreakStart: text("override_break_start"),
     overrideBreakEnd: text("override_break_end"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "date" }),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),

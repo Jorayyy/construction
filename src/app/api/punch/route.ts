@@ -131,6 +131,7 @@ export async function POST(request: Request): Promise<Response> {
         eq(projectAssignments.workerId, workerId),
         lte(projectAssignments.startDate, day),
         or(isNull(projectAssignments.endDate), gte(projectAssignments.endDate, day)),
+        isNull(projectAssignments.deletedAt),
       ),
     )
     .limit(1);

@@ -40,7 +40,7 @@ export default async function WorkersPage({
       .select({ workerId: projectAssignments.workerId, projectName: projects.name })
       .from(projectAssignments)
       .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
-      .where(and(isNull(projectAssignments.endDate), isNull(projects.deletedAt)))
+      .where(and(isNull(projectAssignments.endDate), isNull(projectAssignments.deletedAt), isNull(projects.deletedAt)))
       .orderBy(asc(projects.name)),
   ]);
 

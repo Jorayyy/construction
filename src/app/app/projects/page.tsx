@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { asc, count, isNull } from "drizzle-orm";
+import { and, asc, count, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { ScheduleFields } from "@/components/schedule-fields";
@@ -41,7 +41,7 @@ export default async function ProjectsPage({
     db
       .select({ projectId: projectAssignments.projectId, value: count() })
       .from(projectAssignments)
-      .where(isNull(projectAssignments.endDate))
+      .where(and(isNull(projectAssignments.endDate), isNull(projectAssignments.deletedAt)))
       .groupBy(projectAssignments.projectId),
   ]);
 

@@ -57,7 +57,10 @@ export default async function DashboardPage() {
       .select({ userId: workers.userId })
       .from(workers)
       .where(and(eq(workers.status, "active"), isNull(workers.deletedAt))),
-    db.select({ workerId: projectAssignments.workerId }).from(projectAssignments).where(isNull(projectAssignments.endDate)),
+    db
+      .select({ workerId: projectAssignments.workerId })
+      .from(projectAssignments)
+      .where(and(isNull(projectAssignments.endDate), isNull(projectAssignments.deletedAt))),
     db.select({ projectId: devices.projectId }).from(devices).where(eq(devices.isActive, true)),
     db
       .select({

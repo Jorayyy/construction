@@ -15,6 +15,7 @@ import {
 import type { PayComponentLike } from "@/lib/payroll";
 import { computeScheduleDay, scheduleLabel, type WorkSchedule } from "@/lib/schedule";
 import {
+  assignedProjectOn,
   computeWeeklySheetRow,
   computeWeeklySheetTotals,
   weekEndOf,
@@ -138,6 +139,13 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
     });
   }
 
+  const assignmentsByWorker = new Map<string, typeof assignmentRows>();
+  for (const assignment of assignmentRows) {
+    const list = assignmentsByWorker.get(assignment.workerId) ?? [];
+    list.push(assignment);
+    assignmentsByWorker.set(assignment.workerId, list);
+  }
+
   const approvedByWorker = new Map<string, Map<string, { days: number; hours: number }>>();
   const approvedDays: {
     workerId: string;
@@ -149,6 +157,7 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
   }[] = [];
   for (const slot of punchesBySlot.values()) {
     if (latestReview.get(`${slot.workerId}:${slot.projectId}:${slot.day}`) !== "approved") continue;
+    if (assignedProjectOn(assignmentsByWorker.get(slot.workerId) ?? [], slot.day) !== slot.projectId) continue;
     const summary = summarizeDay(slot.day, slot.punches);
     if (!summary || !summary.firstIn || !summary.lastOut || summary.hours <= 0) continue;
     approvedDays.push({

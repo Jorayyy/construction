@@ -148,6 +148,7 @@ export async function createManualPunch(_prev: ActionResult | null, formData: Fo
             eq(projectAssignments.workerId, input.workerId),
             lte(projectAssignments.startDate, input.date),
             or(isNull(projectAssignments.endDate), gte(projectAssignments.endDate, input.date)),
+            isNull(projectAssignments.deletedAt),
           ),
         )
         .limit(1);

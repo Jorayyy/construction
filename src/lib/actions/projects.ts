@@ -272,7 +272,7 @@ export async function endAssignment(_prev: ActionResult | null, formData: FormDa
       const [current] = await tx
         .select()
         .from(projectAssignments)
-        .where(eq(projectAssignments.id, input.assignmentId))
+        .where(and(eq(projectAssignments.id, input.assignmentId), isNull(projectAssignments.deletedAt)))
         .limit(1);
       if (!current) throw new ActionError("Assignment not found.");
       if (current.endDate) throw new ActionError("This assignment is already ended.");
@@ -316,7 +316,7 @@ export async function deleteAssignment(_prev: ActionResult | null, formData: For
       const [current] = await tx
         .select()
         .from(projectAssignments)
-        .where(eq(projectAssignments.id, input.assignmentId))
+        .where(and(eq(projectAssignments.id, input.assignmentId), isNull(projectAssignments.deletedAt)))
         .limit(1)
         .for("update");
       if (!current) throw new ActionError("Assignment not found.");
@@ -324,7 +324,10 @@ export async function deleteAssignment(_prev: ActionResult | null, formData: For
       projectId = current.projectId;
       workerId = current.workerId;
 
-      await tx.delete(projectAssignments).where(eq(projectAssignments.id, current.id));
+      await tx
+        .update(projectAssignments)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .where(eq(projectAssignments.id, current.id));
       await appendAudit(tx, {
         actorUserId: actor.id,
         actorRole: actor.role,
@@ -337,6 +340,8 @@ export async function deleteAssignment(_prev: ActionResult | null, formData: For
           dailyRate: current.dailyRate,
           startDate: current.startDate,
           endDate: current.endDate,
+          mode: "hidden",
+          historyKept: true,
         },
       });
     });
