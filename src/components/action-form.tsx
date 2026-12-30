@@ -82,29 +82,31 @@ export function ActionForm({
       }}
     >
       {children}
-      {state && !state.ok ? (
-        <p role="alert" className="form-error">
-          {state.error}
-        </p>
-      ) : null}
-      {state && state.ok && (state.message || state.link) ? (
-        <div role="status" className="form-success flex flex-col gap-2">
-          {state.message ? <p>{state.message}</p> : null}
-          {state.link ? (
-            <>
-              <p className="break-all font-mono text-xs">{state.link}</p>
-              <div>
-                <CopyButton value={state.link} />
-              </div>
-            </>
-          ) : null}
+      <div className="flex flex-col gap-3">
+        {state && !state.ok ? (
+          <p role="alert" className="form-error">
+            {state.error}
+          </p>
+        ) : null}
+        {state && state.ok && (state.message || state.link) ? (
+          <div role="status" className="form-success flex flex-col gap-2">
+            {state.message ? <p>{state.message}</p> : null}
+            {state.link ? (
+              <>
+                <p className="break-all font-mono text-xs">{state.link}</p>
+                <div>
+                  <CopyButton value={state.link} />
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" className={submitClassName} disabled={pending}>
+            {pending ? pendingLabel : submitLabel}
+          </button>
+          {footer}
         </div>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={submitClassName} disabled={pending}>
-          {pending ? pendingLabel : submitLabel}
-        </button>
-        {footer}
       </div>
     </form>
   );
