@@ -54,17 +54,17 @@ export default async function ProjectsPage({
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold">Projects</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Projects</h1>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <p className="font-mono text-sm text-ink-soft">
-              {activeCount} active / {rows.length} total
+            <p className="text-sm text-ink-soft">
+              {activeCount} active of {rows.length} project{rows.length === 1 ? "" : "s"}
             </p>
             {archivedCount > 0 ? (
               <Link
                 href={showAll ? "/app/projects" : "/app/projects?show=all"}
-                className="text-sm font-semibold text-accent-dark underline"
+                className="text-sm font-semibold text-accent-dark underline decoration-1 underline-offset-2 hover:no-underline"
               >
-                {showAll ? "Hide archived" : `Show archived (${archivedCount})`}
+                {showAll ? "Hide archived" : `Show ${archivedCount} archived`}
               </Link>
             ) : null}
           </div>
@@ -106,25 +106,26 @@ export default async function ProjectsPage({
               {visibleRows.map((project) => (
                 <li
                   key={project.id}
-                  className="flex flex-col gap-2 px-4 py-3 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  className="flex flex-col gap-2 px-4 py-3 transition-colors duration-150 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                 >
-                  <Link href={`/app/projects/${project.id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1">
-                    <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2">
-                        <span className="font-display text-lg font-semibold leading-tight">{project.name}</span>
-                        <span className="font-mono text-xs text-ink-soft">{project.code}</span>
-                      </p>
-                      <p className="text-sm text-ink-soft">
-                        {project.locationText || "Location not set"} · fence {project.geofenceRadiusM} m
-                      </p>
-                    </div>
-                  </Link>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-ink-soft">
-                      {counts.get(project.id) ?? 0} assigned
+                  <Link
+                    href={`/app/projects/${project.id}`}
+                    className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5"
+                  >
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="font-semibold leading-tight">{project.name}</span>
+                      <span className="font-mono text-xs text-ink-soft">{project.code}</span>
+                      {project.status === "archived" ? (
+                        <span className="text-xs font-medium text-ink-soft">Archived</span>
+                      ) : null}
                     </span>
-                    <span className="status-chip" data-tone={project.status === "active" ? "ok" : "warn"}>
-                      {project.status}
+                    <span className="text-sm text-ink-soft">
+                      {project.locationText || "Location not set"} · fence {project.geofenceRadiusM} m
+                    </span>
+                  </Link>
+                  <div className="flex shrink-0 flex-wrap items-center gap-3">
+                    <span className="text-sm text-ink-soft">
+                      {counts.get(project.id) ?? 0} assigned
                     </span>
                     {canWrite && project.status === "archived" ? (
                       <ActionForm
@@ -146,7 +147,7 @@ export default async function ProjectsPage({
 
         {canWrite ? (
           <section id="add-project" aria-labelledby="add-project-heading" className="panel scroll-mt-4 p-5">
-            <h2 id="add-project-heading" className="font-display text-xl font-semibold">
+            <h2 id="add-project-heading" className="font-display text-xl font-semibold tracking-tight">
               Add project
             </h2>
             <p className="mt-1 mb-4 text-sm text-ink-soft">

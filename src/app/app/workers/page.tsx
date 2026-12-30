@@ -44,10 +44,8 @@ export default async function WorkersPage({
       .orderBy(asc(projects.name)),
   ]);
 
-  const openCounts = new Map<string, number>();
   const openSites = new Map<string, string[]>();
   for (const row of openAssignments) {
-    openCounts.set(row.workerId, (openCounts.get(row.workerId) ?? 0) + 1);
     const sites = openSites.get(row.workerId) ?? [];
     sites.push(row.projectName);
     openSites.set(row.workerId, sites);
@@ -60,17 +58,17 @@ export default async function WorkersPage({
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold">Workers</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Workers</h1>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <p className="font-mono text-sm text-ink-soft">
-              {activeCount} active / {rows.length} total
+            <p className="text-sm text-ink-soft">
+              {activeCount} active of {rows.length} worker{rows.length === 1 ? "" : "s"}
             </p>
             {inactiveCount > 0 ? (
               <Link
                 href={showAll ? "/app/workers" : "/app/workers?show=all"}
-                className="text-sm font-semibold text-accent-dark underline"
+                className="text-sm font-semibold text-accent-dark underline decoration-1 underline-offset-2 hover:no-underline"
               >
-                {showAll ? "Hide inactive" : `Show inactive (${inactiveCount})`}
+                {showAll ? "Hide inactive" : `Show ${inactiveCount} inactive`}
               </Link>
             ) : null}
           </div>
@@ -110,40 +108,32 @@ export default async function WorkersPage({
           ) : (
             <ul className="panel divide-y divide-line">
               {visibleRows.map((worker) => {
-                const open = openCounts.get(worker.id) ?? 0;
                 const activeSites = openSites.get(worker.id) ?? [];
                 return (
                   <li
                     key={worker.id}
-                    className="flex flex-col gap-2 px-4 py-3 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                    className="flex flex-col gap-2 px-4 py-3 transition-colors duration-150 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                   >
-                    <Link href={`/app/workers/${worker.id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1">
-                      <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-2">
-                          <span className="font-display text-lg font-semibold leading-tight">
-                            {worker.fullName}
-                          </span>
-                          <span className="font-mono text-xs text-ink-soft">{worker.workerCode}</span>
-                        </p>
-                        <p className="text-sm text-ink-soft">
-                          {worker.trade || "Trade not set"} · {worker.phone}
-                        </p>
-                        <p className="text-sm text-ink-soft">
-                          {activeSites.length > 0 ? `Active now: ${activeSites.join(", ")}` : "No active site"}
-                        </p>
-                      </div>
+                    <Link
+                      href={`/app/workers/${worker.id}`}
+                      className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5"
+                    >
+                      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="font-semibold leading-tight">{worker.fullName}</span>
+                        <span className="font-mono text-xs text-ink-soft">{worker.workerCode}</span>
+                        {worker.status === "inactive" ? (
+                          <span className="text-xs font-medium text-ink-soft">Inactive</span>
+                        ) : null}
+                      </span>
+                      <span className="text-sm text-ink-soft">
+                        {worker.trade || "Trade not set"} · {worker.phone}
+                      </span>
+                      <span className="text-sm text-ink-soft">
+                        {activeSites.length > 0 ? activeSites.join(", ") : "No active site"}
+                      </span>
                     </Link>
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs text-ink-soft">
-                        {open} open assignment{open === 1 ? "" : "s"}
-                      </span>
-                      <span
-                        className="status-chip"
-                        data-tone={worker.status === "active" ? "ok" : "muted"}
-                      >
-                        {worker.status}
-                      </span>
-                      {canWrite && worker.status === "inactive" ? (
+                    {canWrite && worker.status === "inactive" ? (
+                      <div className="flex shrink-0 items-center gap-2">
                         <ActionForm
                           action={deleteWorker}
                           submitLabel="Delete"
@@ -153,8 +143,8 @@ export default async function WorkersPage({
                         >
                           <input type="hidden" name="workerId" value={worker.id} />
                         </ActionForm>
-                      ) : null}
-                    </div>
+                      </div>
+                    ) : null}
                   </li>
                 );
               })}
@@ -164,7 +154,7 @@ export default async function WorkersPage({
 
         {canWrite ? (
           <section id="add-worker" aria-labelledby="add-worker-heading" className="panel scroll-mt-4 p-5">
-            <h2 id="add-worker-heading" className="font-display text-xl font-semibold">
+            <h2 id="add-worker-heading" className="font-display text-xl font-semibold tracking-tight">
               Add worker
             </h2>
             <p className="mt-1 mb-4 text-sm text-ink-soft">

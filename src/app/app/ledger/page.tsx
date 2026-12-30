@@ -81,7 +81,7 @@ export default async function LedgerPage({
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="font-display text-3xl font-semibold">Ledger</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">Ledger</h1>
         <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
           Every sensitive action is appended here as a hash-chained record. Records cannot be edited or deleted, and
           any change to an older record breaks every hash after it.
@@ -90,20 +90,22 @@ export default async function LedgerPage({
 
       <section aria-label="Chain integrity" className="panel p-4 sm:p-5">
         {check.ok ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="status-chip" data-tone="ok">
-              chain intact
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ok">
+              <span aria-hidden="true" className="size-2 rounded-full bg-ok" />
+              Chain intact
             </span>
             <p className="text-[15px]">
-              <span className="font-mono font-semibold">{check.count}</span> record{check.count === 1 ? "" : "s"}{" "}
-              verified in order from the genesis block.
+              <span className="font-mono font-semibold tabular-nums">{check.count}</span> record
+              {check.count === 1 ? "" : "s"} verified in order from the genesis block.
             </p>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="status-chip" data-tone="danger">
-                chain broken
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-danger">
+                <span aria-hidden="true" className="size-2 rounded-full bg-danger" />
+                Chain broken
               </span>
               <p className="font-semibold text-danger">Record #{check.brokenAtSeq} does not match its hash.</p>
             </div>
@@ -125,11 +127,11 @@ export default async function LedgerPage({
       ) : (
         <section aria-labelledby="records-heading">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="records-heading" className="font-display text-xl font-semibold">
+            <h2 id="records-heading" className="font-display text-xl font-semibold tracking-tight">
               Ledger records
             </h2>
-            <p className="font-mono text-xs text-ink-soft">
-              Showing {start + 1}-{end} of {allRows.length} · Page {currentPage} of {totalPages}
+            <p className="text-xs text-ink-soft">
+              Showing {start + 1} to {end} of {allRows.length} · Page {currentPage} of {totalPages}
             </p>
           </div>
           <ol className="panel divide-y divide-line">
@@ -139,25 +141,30 @@ export default async function LedgerPage({
               return (
                 <li key={entry.seq} className="flex flex-col gap-1 px-4 py-3">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="font-mono text-xs font-semibold text-ink-soft">
+                    <span className="font-mono text-xs text-ink-soft tabular-nums">
                       #{String(entry.seq).padStart(6, "0")}
                     </span>
                     <span className="font-mono text-sm font-medium">{entry.action}</span>
                     <span className="font-mono text-xs text-ink-soft">
                       {entry.entityType}:{entry.entityId.slice(0, 8)}
                     </span>
-                    <span className="ml-auto font-mono text-xs text-ink-soft">
+                    <span className="ml-auto text-xs text-ink-soft">
                       {formatDateTime(new Date(entry.occurredAt))}
                     </span>
                   </div>
                   <p className="text-sm">
                     <span className="font-semibold">{entry.actorName ?? "System"}</span>{" "}
-                    <span className="font-mono text-xs text-ink-soft">({entry.actorRole})</span>
+                    <span className="text-xs text-ink-soft">({entry.actorRole})</span>
                   </p>
                   {hasDetail ? (
-                    <code className="block break-all font-mono text-xs text-ink-soft">
-                      {JSON.stringify(detail)}
-                    </code>
+                    <details className="text-xs">
+                      <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-accent-dark">
+                        View details
+                      </summary>
+                      <code className="block break-all rounded-md bg-paper p-2 font-mono text-xs text-ink-soft">
+                        {JSON.stringify(detail)}
+                      </code>
+                    </details>
                   ) : null}
                 </li>
               );

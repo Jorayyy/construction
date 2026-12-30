@@ -439,11 +439,10 @@ export default async function AttendancePage({
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold">Attendance</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Attendance</h1>
           <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
-            {monthLabel}
-            {selectedProject ? ` · ${selectedProject.code} ${selectedProject.name}` : " · all projects"}. Tap a day to
-            review worker hours, approve or flag, and check punches and selfies.
+            {selectedProject ? `${selectedProject.code} ${selectedProject.name}` : "All projects"}. Open a day to
+            review hours, approve or flag, and check punches and selfies.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -458,7 +457,7 @@ export default async function AttendancePage({
 
       {needsSetup ? (
         <section className="panel p-5">
-          <h2 className="font-display text-xl font-semibold">Setup needed first</h2>
+          <h2 className="font-display text-xl font-semibold tracking-tight">Setup needed first</h2>
           <p className="mt-1 text-[15px] text-ink-soft">
             Attendance needs at least one active project and one active worker.
           </p>
@@ -501,11 +500,11 @@ export default async function AttendancePage({
       <section aria-labelledby="calendar-heading" className="panel">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div>
-            <h2 id="calendar-heading" className="font-display text-xl font-semibold">
+            <h2 id="calendar-heading" className="font-display text-xl font-semibold tracking-tight">
               {monthLabel}
             </h2>
             <p className="text-sm text-ink-soft">
-              Approved days count on the weekly sheet. Flagged days do not count. Days with no punches are blank.
+              Approved days count on the weekly sheet, flagged days do not. Blank days have no punches.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -529,7 +528,7 @@ export default async function AttendancePage({
               {WEEKDAYS.map((weekday) => (
                 <div
                   key={weekday}
-                  className="bg-paper px-2 py-1.5 text-center font-mono text-[11px] font-semibold uppercase tracking-wide text-ink-soft"
+                  className="bg-paper px-2 py-1.5 text-center text-xs font-semibold text-ink-soft"
                 >
                   {weekday}
                 </div>
@@ -559,15 +558,13 @@ export default async function AttendancePage({
                         <span className="text-xs font-semibold">
                           {counts.workers} worker{counts.workers === 1 ? "" : "s"}
                         </span>
-                        <span className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[11px] leading-tight">
+                        <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] leading-tight">
                           {counts.approved > 0 ? <span className="text-ok">{counts.approved} approved</span> : null}
                           {counts.pending > 0 ? <span className="text-warn">{counts.pending} to review</span> : null}
                           {counts.flagged > 0 ? <span className="text-danger">{counts.flagged} flagged</span> : null}
                         </span>
                         {counts.missingSchedule > 0 ? (
-                          <span className="status-chip mt-auto w-fit" data-tone="warn">
-                            No shift times
-                          </span>
+                          <span className="mt-auto text-[11px] font-medium text-warn">No shift times</span>
                         ) : null}
                       </>
                     ) : (
@@ -587,17 +584,20 @@ export default async function AttendancePage({
           subtitle={`${selectedProject ? `${selectedProject.code} · ${selectedProject.name}` : "All projects"} · hours = first clock-in to last clock-out`}
           closeHref={href({ m: month, p: projectFilter })}
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="status-chip" data-tone="muted">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <span className="text-ink-soft">
               {dayRows.length} worker-day{dayRows.length === 1 ? "" : "s"}
             </span>
-            <span className="status-chip" data-tone="ok">
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 rounded-full bg-ok" />
               {approvedCount} approved
             </span>
-            <span className="status-chip" data-tone="warn">
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
               {pendingCount} needs review
             </span>
-            <span className="status-chip" data-tone="danger">
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2 rounded-full bg-danger" />
               {flaggedCount} flagged
             </span>
             <span className="ml-auto">
@@ -628,56 +628,60 @@ export default async function AttendancePage({
                           {row.workerName}{" "}
                           <span className="font-mono text-xs font-normal text-ink-soft">{row.workerCode}</span>
                         </p>
-                        <p className="font-mono text-xs text-ink-soft">
+                        <p className="text-xs text-ink-soft">
                           {row.projectCode} · {row.projectName}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {summary?.open ? (
-                          <span className="status-chip" data-tone="warn">
-                            Open shift
-                          </span>
-                        ) : null}
+                      <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+                        <span
+                          aria-hidden="true"
+                          className={`size-2 rounded-full ${
+                            review?.status === "approved"
+                              ? "bg-ok"
+                              : review?.status === "flagged"
+                                ? "bg-danger"
+                                : "bg-warn"
+                          }`}
+                        />
+                        {review ? (review.status === "approved" ? "Approved" : "Flagged") : "Needs review"}
+                      </span>
+                    </div>
+
+                    {summary?.open || (summary && summary.outsideGeofence > 0) || (summary && summary.manualCount > 0) ? (
+                      <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+                        {summary?.open ? <span className="font-medium text-warn">Open shift</span> : null}
                         {summary && summary.outsideGeofence > 0 ? (
-                          <span className="status-chip" data-tone="danger">
-                            {summary.outsideGeofence} outside fence
-                          </span>
+                          <span className="font-medium text-danger">{summary.outsideGeofence} outside fence</span>
                         ) : null}
                         {summary && summary.manualCount > 0 ? (
-                          <span className="status-chip" data-tone="muted">
-                            {summary.manualCount} manual
-                          </span>
+                          <span className="text-ink-soft">{summary.manualCount} manual punch{summary.manualCount === 1 ? "" : "es"}</span>
                         ) : null}
-                        <span
-                          className="status-chip"
-                          data-tone={
-                            review?.status === "approved" ? "ok" : review?.status === "flagged" ? "danger" : "warn"
-                          }
-                        >
-                          {review ? (review.status === "approved" ? "Approved" : "Flagged") : "Needs review"}
-                        </span>
-                      </div>
-                    </div>
+                      </p>
+                    ) : null}
 
                     <dl className="grid grid-cols-3 gap-2 text-sm">
                       <div>
-                        <dt className="font-mono text-[11px] text-ink-soft">FIRST IN</dt>
-                        <dd className="font-mono">{summary?.firstIn ? formatTime(summary.firstIn) : "—"}</dd>
+                        <dt className="text-xs text-ink-soft">First in</dt>
+                        <dd className="font-medium tabular-nums">
+                          {summary?.firstIn ? formatTime(summary.firstIn) : "Not recorded"}
+                        </dd>
                       </div>
                       <div>
-                        <dt className="font-mono text-[11px] text-ink-soft">LAST OUT</dt>
-                        <dd className="font-mono">{summary?.lastOut ? formatTime(summary.lastOut) : "—"}</dd>
+                        <dt className="text-xs text-ink-soft">Last out</dt>
+                        <dd className="font-medium tabular-nums">
+                          {summary?.lastOut ? formatTime(summary.lastOut) : "Not recorded"}
+                        </dd>
                       </div>
                       <div>
-                        <dt className="font-mono text-[11px] text-ink-soft">HOURS</dt>
-                        <dd className="font-mono">{summary ? summary.hours.toFixed(2) : "0.00"}</dd>
+                        <dt className="text-xs text-ink-soft">Hours</dt>
+                        <dd className="font-medium tabular-nums">{summary ? summary.hours.toFixed(2) : "0.00"}</dd>
                       </div>
                     </dl>
 
                     {row.noteReview ? (
                       <p className="text-sm">
                         <span className="text-ink-soft">Note:</span> {row.noteReview.note}{" "}
-                        <span className="text-ink-soft">— {row.noteReview.reviewedByName}</span>
+                        <span className="text-ink-soft">({row.noteReview.reviewedByName})</span>
                       </p>
                     ) : null}
 
@@ -735,10 +739,10 @@ export default async function AttendancePage({
 
           <section aria-label="Punch history" className="mt-6">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-display text-lg font-semibold">Punch history</h3>
-              <span className="font-mono text-xs text-ink-soft">
-                {detail.punches.length} raw punch{detail.punches.length === 1 ? "" : "es"} · selfies, times, and
-                location checks
+              <h3 className="font-display text-lg font-semibold tracking-tight">Punch history</h3>
+              <span className="text-xs text-ink-soft">
+                {detail.punches.length} raw punch{detail.punches.length === 1 ? "" : "es"} with time, source, and
+                location check
               </span>
             </div>
             {detail.punches.length === 0 ? (
@@ -756,7 +760,7 @@ export default async function AttendancePage({
                             width={44}
                             height={44}
                             unoptimized
-                            className="h-11 w-11 border border-line object-cover"
+                            className="h-11 w-11 rounded-md border border-line object-cover"
                           />
                         </summary>
                         <Image
@@ -765,35 +769,36 @@ export default async function AttendancePage({
                           width={240}
                           height={240}
                           unoptimized
-                          className="mt-2 h-60 w-60 border border-line object-cover"
+                          className="mt-2 h-60 w-60 rounded-md border border-line object-cover"
                         />
                       </details>
                     ) : (
-                      <span className="status-chip mt-2 shrink-0" data-tone="muted">
-                        manual
-                      </span>
+                      <span className="inline-flex h-11 shrink-0 items-center text-xs text-ink-soft">Manual</span>
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px]">
                         <span className="font-semibold">{p.workerName}</span>{" "}
                         <span className="font-mono text-xs text-ink-soft">{p.projectCode}</span>
                       </p>
-                      <p className="font-mono text-xs text-ink-soft">
-                        {formatTime(p.punchedAt)} · {p.kind === "clock_in" ? "IN" : "OUT"} ·{" "}
-                        {PUNCH_SOURCE_LABELS[p.source]}
+                      <p className="text-xs text-ink-soft">
+                        <span className="font-medium tabular-nums">{formatTime(p.punchedAt)}</span> ·{" "}
+                        {p.kind === "clock_in" ? "Clock in" : "Clock out"} · {PUNCH_SOURCE_LABELS[p.source]}
                         {p.distanceM !== null ? ` · ${Math.round(p.distanceM)} m from pin` : ""}
                       </p>
                       {p.note ? <p className="mt-1 text-sm text-ink-soft">Note: {p.note}</p> : null}
                     </div>
-                    <span
-                      className="status-chip"
-                      data-tone={p.withinGeofence === false ? "danger" : p.withinGeofence === true ? "ok" : "muted"}
-                    >
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                      <span
+                        aria-hidden="true"
+                        className={`size-2 rounded-full ${
+                          p.withinGeofence === false ? "bg-danger" : p.withinGeofence === true ? "bg-ok" : "bg-line-strong"
+                        }`}
+                      />
                       {p.withinGeofence === true
-                        ? "inside fence"
+                        ? "Inside fence"
                         : p.withinGeofence === false
-                          ? "outside fence"
-                          : "manual entry"}
+                          ? "Outside fence"
+                          : "Manual entry"}
                     </span>
                   </li>
                 ))}

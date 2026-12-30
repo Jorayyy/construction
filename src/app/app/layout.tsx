@@ -26,9 +26,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-dvh md:flex print:block">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface md:flex print:hidden">
         <div className="border-b border-line px-5 py-5">
-          <p className="font-display text-[15px] font-bold uppercase leading-tight tracking-[0.04em] text-ink">
+          <p className="font-display text-[15px] font-semibold leading-tight text-ink">
             <span className="block">Cebu Megastress</span>
-            <span className="block">Post-Tensioning, Inc.</span>
+            <span className="block text-ink-soft">Post-Tensioning, Inc.</span>
           </p>
         </div>
 
@@ -52,9 +52,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-h-dvh flex-1 flex-col md:pl-60 print:pl-0">
         <header className="bg-ink text-white md:hidden print:hidden">
           <div className="flex items-center gap-3 px-4 py-3">
-            <p className="min-w-0 flex-1 font-display text-[13px] font-bold uppercase leading-tight tracking-wide sm:text-base">
+            <p className="min-w-0 flex-1 font-display text-[13px] font-semibold leading-tight sm:text-base">
               <span className="block">Cebu Megastress</span>
-              <span className="block">Post-Tensioning, Inc.</span>
+              <span className="block text-white/70">Post-Tensioning, Inc.</span>
             </p>
             <div className="hidden text-right leading-tight sm:block">
               <p className="max-w-40 truncate text-sm font-semibold">{user.fullName}</p>

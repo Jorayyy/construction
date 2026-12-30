@@ -56,69 +56,75 @@ function MoneyInput({
       step="0.01"
       required
       defaultValue={inputValue(value)}
-      className="field-input text-right font-mono"
+      className="field-input text-right tabular-nums"
     />
   );
 }
 
 function WorkerCard({ row, editable }: { row: WeeklySheetRow; editable: boolean }) {
   return (
-    <article className="panel overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-4 py-4">
+    <article className="py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold">{row.workerName}</h2>
-          <p className="mt-1 font-mono text-xs text-ink-soft">
-            {row.workerCode} · base {peso(row.baseRate)} · {row.dtr.length} approved day
-            {row.dtr.length === 1 ? "" : "s"}
+          <h3 className="font-display text-lg font-semibold leading-tight tracking-tight">{row.workerName}</h3>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            <span className="font-mono">{row.workerCode}</span> · base {peso(row.baseRate)} · {row.dtr.length} approved
+            day{row.dtr.length === 1 ? "" : "s"}
           </p>
         </div>
         <div className="text-right">
-          <p className="font-mono text-xs text-ink-soft">TOTAL PAY</p>
-          <p className="font-mono text-2xl font-semibold">{peso(row.total)}</p>
+          <p className="text-xs text-ink-soft">Total pay</p>
+          <p className="font-display text-2xl font-semibold leading-tight tabular-nums">{peso(row.total)}</p>
         </div>
       </div>
 
-      <dl className="grid gap-3 px-4 py-4 text-sm sm:grid-cols-3 xl:grid-cols-6">
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3 xl:grid-cols-6">
         <div>
-          <dt className="font-mono text-[11px] text-ink-soft">BASIC PAY</dt>
-          <dd className="font-mono font-semibold">{peso(row.basicPay)}</dd>
+          <dt className="text-xs text-ink-soft">Basic pay</dt>
+          <dd className="font-medium tabular-nums">{peso(row.basicPay)}</dd>
         </div>
         <div>
-          <dt className="font-mono text-[11px] text-ink-soft">LATE / UNDERTIME</dt>
-          <dd className={row.lateUndertimeDeduction > 0 ? "font-mono font-semibold text-danger" : "font-mono font-semibold"}>
+          <dt className="text-xs text-ink-soft">Late / undertime</dt>
+          <dd
+            className={
+              row.lateUndertimeDeduction > 0
+                ? "font-medium tabular-nums text-danger"
+                : "font-medium tabular-nums"
+            }
+          >
             {row.lateUndertimeDeduction > 0 ? `-${peso(row.lateUndertimeDeduction)}` : peso(0)}
           </dd>
         </div>
         <div>
-          <dt className="font-mono text-[11px] text-ink-soft">OVERTIME</dt>
-          <dd className="font-mono font-semibold">
+          <dt className="text-xs text-ink-soft">Overtime</dt>
+          <dd className="font-medium tabular-nums">
             {peso(row.overtimePay)}
-            <span className="block text-[11px] font-normal text-ink-soft">
+            <span className="block text-xs font-normal text-ink-soft">
               {qty(row.overtimeHours)} h × {peso(row.overtimeRate)}
             </span>
           </dd>
         </div>
         <div>
-          <dt className="font-mono text-[11px] text-ink-soft">ALLOWANCE</dt>
-          <dd className="font-mono font-semibold">{peso(row.allowance)}</dd>
+          <dt className="text-xs text-ink-soft">Allowance</dt>
+          <dd className="font-medium tabular-nums">{peso(row.allowance)}</dd>
         </div>
         <div>
-          <dt className="font-mono text-[11px] text-ink-soft">DEDUCTION</dt>
-          <dd className="font-mono font-semibold">
+          <dt className="text-xs text-ink-soft">Deduction</dt>
+          <dd className="font-medium tabular-nums">
             {row.deduction > 0 ? `-${peso(row.deduction)}` : peso(0)}
           </dd>
         </div>
         <div>
-          <dt className="font-mono text-[11px] text-ink-soft">CA / LIQUIDATION</dt>
-          <dd className="font-mono font-semibold text-ink-soft">
+          <dt className="text-xs text-ink-soft">CA / liquidation</dt>
+          <dd className="font-medium tabular-nums text-ink-soft">
             {row.caLiquidation > 0 ? peso(row.caLiquidation) : peso(0)}
-            <span className="block text-[11px] font-normal">memo only</span>
+            <span className="block text-xs font-normal">Memo only</span>
           </dd>
         </div>
       </dl>
 
       {editable ? (
-        <div className="grid gap-3 border-t border-line bg-paper px-4 py-4 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
+        <div className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
           <div>
             <label htmlFor={`ot-${row.workerId}`} className="field-label">
               Overtime hours
@@ -129,7 +135,7 @@ function WorkerCard({ row, editable }: { row: WeeklySheetRow; editable: boolean 
               value={row.overtimeHours}
               label={`Overtime hours for ${row.workerName}`}
             />
-            <span className="field-help">Manual only. Base ÷ 8 = {peso(row.overtimeRate)} / hour.</span>
+            <span className="field-help">Entered manually. Base ÷ 8 = {peso(row.overtimeRate)} / hour.</span>
           </div>
           <div>
             <label htmlFor={`allowance-${row.workerId}`} className="field-label">
@@ -163,20 +169,23 @@ function WorkerCard({ row, editable }: { row: WeeklySheetRow; editable: boolean 
               value={row.caLiquidation}
               label={`CA or liquidation for ${row.workerName}`}
             />
-            <span className="field-help">Memo only; not added to total.</span>
+            <span className="field-help">Memo only, not added to total.</span>
           </div>
         </div>
       ) : null}
 
-      <details className="group border-t border-line">
-        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-sm font-semibold">
+      <details className="group mt-3 border-t border-line pt-1">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-2 text-sm font-semibold">
           <span>
-            Daily DTR <span className="font-normal text-ink-soft">({row.dtr.length} day{row.dtr.length === 1 ? "" : "s"})</span>
+            Daily DTR{" "}
+            <span className="font-normal text-ink-soft">
+              ({row.dtr.length} day{row.dtr.length === 1 ? "" : "s"})
+            </span>
           </span>
-          <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Show details</span>
-          <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Hide details</span>
+          <span className="text-xs font-normal text-ink-soft group-open:hidden">Show</span>
+          <span className="hidden text-xs font-normal text-ink-soft group-open:inline">Hide</span>
         </summary>
-        <div className="overflow-x-auto border-t border-line">
+        <div className="mt-1 overflow-x-auto rounded-lg border border-line">
           <table className="sheet-table">
             <thead>
               <tr>
@@ -228,34 +237,37 @@ function WorkerCard({ row, editable }: { row: WeeklySheetRow; editable: boolean 
 
 function TotalsStrip({ data }: { data: WeeklySheetData }) {
   return (
-    <section aria-label="Payroll totals" className="panel grid gap-3 p-4 text-sm sm:grid-cols-3 xl:grid-cols-6">
+    <section
+      aria-label="Payroll totals"
+      className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 text-sm sm:grid-cols-3 xl:grid-cols-6"
+    >
       <div>
-        <p className="font-mono text-[11px] text-ink-soft">WORKERS</p>
-        <p className="font-mono text-lg font-semibold">{data.rows.length}</p>
+        <p className="text-xs text-ink-soft">Workers</p>
+        <p className="font-display text-lg font-semibold tabular-nums">{data.rows.length}</p>
       </div>
       <div>
-        <p className="font-mono text-[11px] text-ink-soft">BASIC PAY</p>
-        <p className="font-mono text-lg font-semibold">{peso(data.totals.basicPay)}</p>
+        <p className="text-xs text-ink-soft">Basic pay</p>
+        <p className="font-display text-lg font-semibold tabular-nums">{peso(data.totals.basicPay)}</p>
       </div>
       <div>
-        <p className="font-mono text-[11px] text-ink-soft">LATE / UNDERTIME</p>
-        <p className="font-mono text-lg font-semibold">
+        <p className="text-xs text-ink-soft">Late / undertime</p>
+        <p className="font-display text-lg font-semibold tabular-nums">
           {data.totals.lateUndertimeDeduction > 0 ? `-${peso(data.totals.lateUndertimeDeduction)}` : peso(0)}
         </p>
       </div>
       <div>
-        <p className="font-mono text-[11px] text-ink-soft">OVERTIME</p>
-        <p className="font-mono text-lg font-semibold">{peso(data.totals.overtimePay)}</p>
+        <p className="text-xs text-ink-soft">Overtime</p>
+        <p className="font-display text-lg font-semibold tabular-nums">{peso(data.totals.overtimePay)}</p>
       </div>
       <div>
-        <p className="font-mono text-[11px] text-ink-soft">ALLOWANCE / DEDUCTION</p>
-        <p className="font-mono text-lg font-semibold">
+        <p className="text-xs text-ink-soft">Allowance / deduction</p>
+        <p className="font-display text-lg font-semibold tabular-nums">
           {peso(data.totals.allowance - data.totals.deduction)}
         </p>
       </div>
       <div>
-        <p className="font-mono text-[11px] text-ink-soft">TOTAL PAY</p>
-        <p className="font-mono text-lg font-semibold">{peso(data.totals.total)}</p>
+        <p className="text-xs text-ink-soft">Total pay</p>
+        <p className="font-display text-2xl font-semibold leading-tight tabular-nums">{peso(data.totals.total)}</p>
       </div>
     </section>
   );
@@ -279,8 +291,8 @@ export default async function WeeklyPayrollSheetPage({
     return (
       <section className="panel flex flex-col gap-4 p-5 sm:p-6">
         <div>
-          <h1 className="font-display text-3xl font-semibold">Weekly payroll</h1>
-          <p className="mt-1 font-mono text-sm text-ink-soft">{weekLabel(weekStart)}</p>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Weekly payroll</h1>
+          <p className="mt-1 text-sm text-ink-soft">{weekLabel(weekStart)}</p>
         </div>
         <p role="alert" className="form-error">
           The weekly preview could not be loaded from the database. Nothing was changed.
@@ -290,7 +302,7 @@ export default async function WeeklyPayrollSheetPage({
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href="/app/payroll/weekly" className="btn btn-primary">
-            Retry
+            Try again
           </Link>
           <Link href="/app" className="btn">
             Back to overview
@@ -311,45 +323,58 @@ export default async function WeeklyPayrollSheetPage({
 
   return (
     <div className="flex flex-col gap-6 print:gap-0">
-      <header className="print:hidden">
-        <h1 className="font-display text-3xl font-semibold">Weekly payroll</h1>
-        <p className="mt-1 max-w-4xl text-[15px] text-ink-soft">
-          Pick a Sun–Sat week, then generate the live preview from approved attendance. Only workers with approved days
-          appear. Rate = worker base daily rate + project onsite premium. Late and undertime are deducted per minute
-          against the project or assignment schedule, with no grace period. Overtime is manual at base ÷ 8.
-        </p>
-      </header>
-
-      <div className="panel flex flex-wrap items-end gap-3 p-4 print:hidden">
-        <form method="get" action="/app/payroll/weekly" className="flex flex-wrap items-end gap-3">
-          <div>
-            <label htmlFor="week-start" className="field-label">
-              Week (Sun–Sat)
-            </label>
-            <input
-              id="week-start"
-              name="start"
-              type="date"
-              defaultValue={data.weekStart}
-              className="field-input w-auto font-mono"
-            />
-          </div>
-          <button type="submit" className="btn btn-ink">
-            Generate preview
-          </button>
-        </form>
-        <Link href={`/app/payroll/weekly?start=${addDays(data.weekStart, -7)}`} className="btn">
-          Previous week
-        </Link>
-        <Link href={`/app/payroll/weekly?start=${addDays(data.weekStart, 7)}`} className="btn">
-          Next week
-        </Link>
-        <Link href="/app/payroll/weekly" className="btn">
-          This week
-        </Link>
+      <header className="flex flex-wrap items-end justify-between gap-4 print:hidden">
+        <div>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Weekly payroll</h1>
+          <p className="mt-1 max-w-3xl text-[15px] text-ink-soft">
+            Live preview from approved attendance for the selected Sunday to Saturday week. Rate is base pay plus the
+            project onsite premium; late and undertime deduct per minute; overtime is entered manually.
+          </p>
+        </div>
         <Link href="/app/attendance" className="btn">
           Attendance calendar
         </Link>
+      </header>
+
+      <div className="panel flex flex-wrap items-end justify-between gap-4 p-4 print:hidden">
+        <div className="flex flex-wrap items-end gap-3">
+          <form method="get" action="/app/payroll/weekly" className="flex flex-wrap items-end gap-3">
+            <div>
+              <label htmlFor="week-start" className="field-label">
+                Week starting (Sunday)
+              </label>
+              <input
+                id="week-start"
+                name="start"
+                type="date"
+                defaultValue={data.weekStart}
+                className="field-input w-auto"
+              />
+            </div>
+            <button type="submit" className="btn btn-ink">
+              Generate preview
+            </button>
+          </form>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/app/payroll/weekly?start=${addDays(data.weekStart, -7)}`}
+              className="btn px-3"
+              aria-label="Previous week"
+            >
+              Previous week
+            </Link>
+            <Link
+              href={`/app/payroll/weekly?start=${addDays(data.weekStart, 7)}`}
+              className="btn px-3"
+              aria-label="Next week"
+            >
+              Next week
+            </Link>
+            <Link href="/app/payroll/weekly" className="btn px-3">
+              This week
+            </Link>
+          </div>
+        </div>
         <WeeklyPrintModal
           weekLabel={weekLabel(data.weekStart)}
           rows={data.rows.map((row) => ({
@@ -367,47 +392,42 @@ export default async function WeeklyPayrollSheetPage({
             total: row.total,
           }))}
         />
-        <p className="w-full font-mono text-xs text-ink-soft">
-          This preview is always recalculated live from approved attendance.
-        </p>
       </div>
 
       <section className="panel overflow-hidden print:border-0">
         <div className="border-b border-line px-4 py-4 text-center print:border-b-2 print:border-black">
-          <h2 className="font-display text-2xl font-bold tracking-wide uppercase">Weekly Payroll Preview</h2>
-          <p className="font-mono text-sm">{weekLabel(data.weekStart)}</p>
-          <p className="mt-1 font-mono text-xs text-ink-soft print:hidden">
-            {data.rows.length} worker{data.rows.length === 1 ? "" : "s"} with approved attendance
+          <h2 className="font-display text-2xl font-semibold tracking-tight">Weekly payroll preview</h2>
+          <p className="mt-0.5 text-sm text-ink-soft">{weekLabel(data.weekStart)}</p>
+          <p className="mt-1 text-xs text-ink-soft print:hidden">
+            {data.rows.length} worker{data.rows.length === 1 ? "" : "s"} with approved attendance. Recalculated live from
+            current records.
           </p>
         </div>
 
         {missingSchedules.length > 0 ? (
-          <div role="note" className="border-b border-line border-l-4 border-l-warn bg-[#fdf6e3] px-4 py-3 print:hidden">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
-              <span className="status-chip shrink-0 self-start" data-tone="warn">
-                Needs attention
+          <div role="note" className="border-b border-line bg-paper px-4 py-3 print:hidden">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-warn">
+                <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
+                Missing shift times
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-ink">
-                  Shift times missing for {missingSchedules.length} project{missingSchedules.length === 1 ? "" : "s"}
+                <p className="text-sm">
+                  Late and undertime are not computed for {missingSchedules.length} project
+                  {missingSchedules.length === 1 ? "" : "s"} until shift times are set. Open a project and edit Site
+                  details to set shift start, shift end, and break.
                 </p>
-                <p className="mt-1 text-sm text-ink-soft">
-                  Late and undertime are not computed for these projects until shift times are set. Open a project and
-                  edit Site details to set shift start, shift end, and break.
-                </p>
-                <ul className="mt-2 flex flex-wrap gap-2">
+                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
                   {missingSchedules.map((project) => (
-                    <li key={project.id}>
-                      <Link
-                        href={`/app/projects/${project.id}`}
-                        className="status-chip bg-surface transition-colors duration-150 hover:bg-paper"
-                        data-tone="warn"
-                      >
-                        {project.name} ({project.code})
-                      </Link>
-                    </li>
+                    <Link
+                      key={project.id}
+                      href={`/app/projects/${project.id}`}
+                      className="font-semibold text-accent-dark underline decoration-1 underline-offset-2 hover:no-underline"
+                    >
+                      {project.name} ({project.code})
+                    </Link>
                   ))}
-                </ul>
+                </p>
               </div>
             </div>
           </div>
@@ -416,7 +436,10 @@ export default async function WeeklyPayrollSheetPage({
         {data.rows.length === 0 ? (
           <p className="px-4 py-8 text-center text-[15px] text-ink-soft">
             No approved attendance days for this week.{" "}
-            <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
+            <Link
+              href="/app/attendance"
+              className="font-semibold text-accent-dark underline decoration-1 underline-offset-2 hover:no-underline"
+            >
               Approve days on the attendance page
             </Link>{" "}
             first.
@@ -435,22 +458,24 @@ export default async function WeeklyPayrollSheetPage({
             submitClassName="btn btn-primary self-start print:hidden"
           >
             <input type="hidden" name="weekStart" value={data.weekStart} />
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col divide-y divide-line">
               {data.rows.map((row) => (
                 <WorkerCard key={row.workerId} row={row} editable />
               ))}
             </div>
             <TotalsStrip data={data} />
             <p className="text-xs text-ink-soft print:hidden">
-              Saving stores the OT, allowance, deduction, and CA adjustments for this week. The preview itself always
+              Saving stores the OT, allowance, deduction, and CA adjustments for this week. The preview always
               recalculates from current attendance.
             </p>
           </ActionForm>
         ) : (
           <div className="flex flex-col gap-4 p-4 print:p-0">
-            {data.rows.map((row) => (
-              <WorkerCard key={row.workerId} row={row} editable={false} />
-            ))}
+            <div className="flex flex-col divide-y divide-line">
+              {data.rows.map((row) => (
+                <WorkerCard key={row.workerId} row={row} editable={false} />
+              ))}
+            </div>
             <TotalsStrip data={data} />
           </div>
         )}

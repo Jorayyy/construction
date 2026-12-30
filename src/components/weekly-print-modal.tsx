@@ -100,8 +100,8 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
             <h2 id="print-preview-heading" className="font-display text-xl font-semibold">
               Print preview
             </h2>
-            <p className="mt-1 font-mono text-xs text-ink-soft">
-              {weekLabel} Â· {rows.length} worker{rows.length === 1 ? "" : "s"} Â· uses the values currently entered on the
+            <p className="mt-1 text-xs text-ink-soft">
+              {weekLabel} · {rows.length} worker{rows.length === 1 ? "" : "s"} · uses the values currently entered on the
               sheet
             </p>
           </div>
@@ -117,11 +117,9 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
 
         <div className="p-5 print:p-0">
           <div className="text-center">
-            <p className="font-display text-sm font-bold uppercase tracking-wide">
-              Cebu Megastress Post-Tensioning, Inc.
-            </p>
-            <h3 className="mt-2 font-display text-2xl font-bold tracking-wide uppercase">Weekly Payroll</h3>
-            <p className="font-mono text-sm">{weekLabel}</p>
+            <p className="font-display text-sm font-semibold">Cebu Megastress Post-Tensioning, Inc.</p>
+            <h3 className="mt-2 font-display text-2xl font-semibold tracking-tight">Weekly payroll</h3>
+            <p className="mt-0.5 text-sm text-ink-soft">{weekLabel}</p>
           </div>
 
           <div className="mt-4 overflow-x-auto print:overflow-visible">
