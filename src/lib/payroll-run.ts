@@ -186,6 +186,7 @@ export async function buildPayrollItems(
     days.set(day, list);
   }
 
+  let itemCount = 0;
   for (const entry of roster.values()) {
     const days = byWorkerDay.get(entry.workerId) ?? new Map<string, PunchLike[]>();
     const assignments = assignmentsByWorker.get(entry.workerId) ?? [];
@@ -208,6 +209,7 @@ export async function buildPayrollItems(
       }
     }
     hoursWorked = round2(hoursWorked);
+    if (daysWorked === 0) continue;
 
     const computation = computePayroll({
       dailyRate: Number(entry.dailyRate),
@@ -230,7 +232,8 @@ export async function buildPayrollItems(
       totalDeductions: computation.totalDeductions.toFixed(2),
       netPay: computation.netPay.toFixed(2),
     });
+    itemCount += 1;
   }
 
-  return roster.size;
+  return itemCount;
 }
