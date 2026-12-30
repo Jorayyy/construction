@@ -23,17 +23,7 @@ export const instant = false;
 
 type Tone = "ok" | "warn" | "danger";
 
-const TONE_BORDER: Record<Tone, string> = {
-  ok: "border-l-ok",
-  warn: "border-l-warn",
-  danger: "border-l-danger",
-};
-
-const TONE_TOP: Record<Tone, string> = {
-  ok: "border-t-ok",
-  warn: "border-t-warn",
-  danger: "border-t-danger",
-};
+const SEVERITY: Record<Tone, number> = { danger: 0, warn: 1, ok: 2 };
 
 export default async function DashboardPage() {
   const user = await requirePageUser("dashboard.read");
@@ -205,6 +195,20 @@ export default async function DashboardPage() {
 
   const isEmpty = activeWorkers === 0 && activeProjects === 0;
 
+  const todayLabel = new Intl.DateTimeFormat("en-PH", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "Asia/Manila",
+  }).format(new Date());
+  const shortTodayLabel = new Intl.DateTimeFormat("en-PH", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "Asia/Manila",
+  }).format(new Date());
+
   const attention: {
     label: string;
     count: number;
@@ -213,18 +217,18 @@ export default async function DashboardPage() {
     tone: Tone;
   }[] = [
     {
-      label: "Pending reviews today",
-      count: todayPending,
-      detail: "Worker days waiting for approval or a flag.",
-      href: todayHref,
-      tone: todayPending > 0 ? "warn" : "ok",
-    },
-    {
       label: "Flagged days this week",
       count: weekFlagged,
       detail: "Flagged days do not count on the weekly sheet.",
       href: "/app/attendance",
       tone: weekFlagged > 0 ? "danger" : "ok",
+    },
+    {
+      label: "Pending reviews today",
+      count: todayPending,
+      detail: "Worker days waiting for approval or a flag.",
+      href: todayHref,
+      tone: todayPending > 0 ? "warn" : "ok",
     },
     {
       label: "Open shifts today",
@@ -255,6 +259,8 @@ export default async function DashboardPage() {
       tone: unpairedProjects > 0 ? "warn" : "ok",
     },
   ];
+  const blockers = attention.filter((item) => item.count > 0).sort((a, b) => SEVERITY[a.tone] - SEVERITY[b.tone]);
+  const clearItems = attention.filter((item) => item.count === 0);
 
   const pipeline: {
     step: string;
@@ -267,51 +273,51 @@ export default async function DashboardPage() {
     tone: Tone;
   }[] = [
     {
-      step: "01",
+      step: "1",
       title: "Sites",
       metric: activeProjects,
       unit: "active project",
-      detail: `${pairedProjects.size} with kiosk · ${missingSchedules} missing shift times`,
+      detail: `${pairedProjects.size} with kiosk, ${missingSchedules} missing shift times`,
       cta: "Manage projects",
       href: "/app/projects",
       tone: missingSchedules > 0 || unpairedProjects > 0 ? "warn" : "ok",
     },
     {
-      step: "02",
+      step: "2",
       title: "Crew",
       metric: activeWorkers,
       unit: "active worker",
-      detail: `${openAssignments} open assignment${openAssignments === 1 ? "" : "s"} · ${unassignedWorkers} unassigned`,
+      detail: `${openAssignments} open assignment${openAssignments === 1 ? "" : "s"}, ${unassignedWorkers} unassigned`,
       cta: "Manage workers",
       href: "/app/workers",
       tone: unassignedWorkers > 0 ? "warn" : "ok",
     },
     {
-      step: "03",
+      step: "3",
       title: "Today on site",
       metric: todayWorkers,
       unit: "worker",
-      detail: `${todayPunches} punch${todayPunches === 1 ? "" : "es"} · ${openShifts} open shift${openShifts === 1 ? "" : "s"}`,
+      detail: `${todayPunches} punch${todayPunches === 1 ? "" : "es"}, ${openShifts} open shift${openShifts === 1 ? "" : "s"}`,
       cta: "Open today",
       href: todayHref,
       tone: openShifts > 0 ? "warn" : "ok",
     },
     {
-      step: "04",
+      step: "4",
       title: "Review",
       metric: todayPending,
       unit: "awaiting review today",
-      detail: `${todayApproved} approved · ${todayFlagged} flagged today`,
+      detail: `${todayApproved} approved, ${todayFlagged} flagged today`,
       cta: "Review day",
       href: todayHref,
       tone: todayFlagged > 0 ? "danger" : todayPending > 0 ? "warn" : "ok",
     },
     {
-      step: "05",
+      step: "5",
       title: "Payroll week",
       metric: weekApproved,
       unit: "approved day",
-      detail: `${weekPending} pending · ${weekFlagged} flagged · ${weekLabel(weekStart)}`,
+      detail: `${weekPending} pending, ${weekFlagged} flagged this week`,
       cta: canReadPayroll ? "Open weekly sheet" : "Open attendance",
       href: canReadPayroll ? `/app/payroll/weekly?start=${weekStart}` : "/app/attendance",
       tone: weekPending > 0 || missingSchedules > 0 ? "warn" : "ok",
@@ -331,20 +337,9 @@ export default async function DashboardPage() {
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
-            {new Intl.DateTimeFormat("en-PH", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-              timeZone: "Asia/Manila",
-            }).format(new Date())}{" "}
-            · {weekLabel(weekStart)}
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-semibold">Operations dashboard</h1>
-          <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
-            Live view of sites, crew, attendance review, and the payroll week. Everything here updates as records are
-            recorded or reviewed.
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Site overview</h1>
+          <p className="mt-1 text-[15px] text-ink-soft">
+            {todayLabel} · {weekLabel(weekStart)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -361,182 +356,252 @@ export default async function DashboardPage() {
 
       {isEmpty ? (
         <section className="panel p-5 sm:p-6">
-          <h2 className="font-display text-2xl font-semibold">Set up the site office</h2>
+          <h2 className="font-display text-2xl font-semibold tracking-tight">Set up the site office</h2>
           <p className="mt-1 text-[15px] text-ink-soft">
             Nothing is recorded yet. Work through these steps in order.
           </p>
-          <ol className="mt-4 flex flex-col gap-3">
-            <li className="flex gap-3">
-              <span className="font-mono text-sm text-ink-soft">01</span>
-              <p>
-                <Link href="/app/projects" className="font-semibold text-accent-dark underline">
-                  Add a project
-                </Link>{" "}
-                with its map pin and geofence radius. Punches will only count inside that radius.
-              </p>
+          <ol className="mt-4 list-decimal space-y-3 pl-5 text-[15px] marker:font-mono marker:text-sm marker:text-ink-soft">
+            <li>
+              <Link href="/app/projects" className="font-semibold text-accent-dark underline">
+                Add a project
+              </Link>{" "}
+              with its map pin and geofence radius. Punches will only count inside that radius.
             </li>
-            <li className="flex gap-3">
-              <span className="font-mono text-sm text-ink-soft">02</span>
-              <p>
-                <Link href="/app/workers" className="font-semibold text-accent-dark underline">
-                  Add workers
-                </Link>{" "}
-                with their mobile number, trade, and 6-digit PIN.
-              </p>
+            <li>
+              <Link href="/app/workers" className="font-semibold text-accent-dark underline">
+                Add workers
+              </Link>{" "}
+              with their mobile number, trade, and 6-digit PIN.
             </li>
-            <li className="flex gap-3">
-              <span className="font-mono text-sm text-ink-soft">03</span>
-              <p>Open a project to assign workers, set daily rates, define payroll line items, and pair a kiosk tablet.</p>
-            </li>
-            <li className="flex gap-3">
-              <span className="font-mono text-sm text-ink-soft">04</span>
-              <p>
-                Crew punch on the paired kiosk tablet. Review{" "}
-                <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
-                  Attendance
-                </Link>{" "}
-                and prepare the weekly payroll sheet.
-              </p>
+            <li>Open a project to assign workers, set daily rates, define payroll line items, and pair a kiosk tablet.</li>
+            <li>
+              Crew punch on the paired kiosk tablet. Review{" "}
+              <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
+                Attendance
+              </Link>{" "}
+              and prepare the weekly payroll sheet.
             </li>
           </ol>
         </section>
       ) : (
         <>
-          <section aria-labelledby="attention-heading">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="attention-heading" className="font-display text-xl font-semibold">
-                Needs attention
-              </h2>
-              <p className="font-mono text-xs text-ink-soft">Live blockers · updated on every load</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {attention.map((item) => (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className={`panel flex items-start justify-between gap-3 border-l-4 p-4 transition-colors duration-150 hover:bg-paper ${TONE_BORDER[item.tone]}`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold">{item.label}</p>
-                    <p className="mt-0.5 text-xs text-ink-soft">{item.detail}</p>
-                    {item.count === 0 ? (
-                      <span className="status-chip mt-2" data-tone="ok">
-                        Clear
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="font-display text-3xl font-semibold leading-none">{item.count}</p>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          <section aria-labelledby="pipeline-heading" className="panel">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
-              <div>
-                <h2 id="pipeline-heading" className="font-display text-xl font-semibold">
-                  Operations pipeline
+          <div className="grid gap-4 lg:grid-cols-12">
+            <section
+              aria-labelledby="today-heading"
+              className="panel overflow-hidden border-ink bg-ink text-white lg:col-span-7"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5">
+                <h2 id="today-heading" className="text-sm font-semibold">
+                  Today on site
                 </h2>
-                <p className="text-sm text-ink-soft">
-                  Sites → Crew → Time on site → Attendance review → Payroll week
+                <p className="text-xs text-white/65">{shortTodayLabel}</p>
+              </div>
+              <div className="px-5 pb-5 pt-4">
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-display text-6xl font-semibold leading-none tracking-tight tabular-nums text-accent">
+                    {todayWorkers}
+                  </span>
+                  <span className="text-[15px] text-white/85">
+                    worker{todayWorkers === 1 ? "" : "s"} punched in today
+                  </span>
+                </p>
+                <p className="mt-3 text-sm text-white/65">
+                  {todayPunches} punch{todayPunches === 1 ? "" : "es"} recorded, {openShifts} open shift
+                  {openShifts === 1 ? "" : "s"}
+                </p>
+                <dl className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-white/15 bg-white/15">
+                  {[
+                    { label: "Approved", value: todayApproved },
+                    { label: "Not reviewed", value: todayPending },
+                    { label: "Flagged", value: todayFlagged },
+                  ].map((item) => (
+                    <div key={item.label} className="bg-ink px-3 py-3">
+                      <dt className="text-xs text-white/65">{item.label}</dt>
+                      <dd className="mt-0.5 font-display text-2xl font-semibold tabular-nums">{item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-5">
+                  <Link href={todayHref} className="btn btn-primary">
+                    Review today&apos;s attendance
+                  </Link>
+                </div>
+              </div>
+            </section>
+
+            <section aria-labelledby="queue-heading" className="panel flex flex-col lg:col-span-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+                <h2 id="queue-heading" className="font-display text-xl font-semibold tracking-tight">
+                  Needs attention
+                </h2>
+                <p className="text-xs text-ink-soft">
+                  {blockers.length === 0
+                    ? "All clear"
+                    : `${blockers.length} item${blockers.length === 1 ? "" : "s"} to resolve`}
                 </p>
               </div>
-            </div>
-            <div className="grid gap-px bg-line lg:grid-cols-5">
-              {pipeline.map((stage) => (
-                <div key={stage.step} className={`flex flex-col gap-2 border-t-4 bg-surface p-4 ${TONE_TOP[stage.tone]}`}>
-                  <p className="flex items-baseline justify-between gap-2 font-mono text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
-                    <span>{stage.step}</span>
-                    <span>{stage.title}</span>
+              {blockers.length === 0 ? (
+                <div className="px-4 py-5">
+                  <p className="text-[15px] font-semibold">Nothing needs attention right now</p>
+                  <p className="mt-1 text-sm text-ink-soft">
+                    Schedules, crew assignments, kiosk pairing, today&apos;s reviews, open shifts, and this week&apos;s
+                    flagged days are all clear.
                   </p>
-                  <p className="font-display text-3xl font-semibold leading-none">
-                    {stage.metric}
-                    <span className="ml-1.5 font-sans text-xs font-normal text-ink-soft">
+                </div>
+              ) : (
+                <>
+                  <ul className="divide-y divide-line">
+                    {blockers.map((item) => (
+                      <li key={item.label}>
+                        <Link
+                          href={item.href}
+                          className="group flex min-h-11 items-start gap-3 px-4 py-3 transition-colors duration-150 hover:bg-paper"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`mt-1.5 size-2 shrink-0 rounded-full ${
+                              item.tone === "danger" ? "bg-danger" : "bg-warn"
+                            }`}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[15px] font-semibold group-hover:underline">
+                              {item.label}
+                            </span>
+                            <span className="block text-xs text-ink-soft">{item.detail}</span>
+                          </span>
+                          <span className="font-display text-2xl font-semibold leading-none tabular-nums">
+                            {item.count}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {clearItems.length > 0 ? (
+                    <p className="mt-auto border-t border-line px-4 py-3 text-xs text-ink-soft">
+                      Also clear: {clearItems.map((item) => item.label.toLowerCase()).join(", ")}.
+                    </p>
+                  ) : null}
+                </>
+              )}
+            </section>
+          </div>
+
+          <section aria-labelledby="pipeline-heading" className="panel">
+            <div className="border-b border-line px-4 py-3">
+              <h2 id="pipeline-heading" className="font-display text-xl font-semibold tracking-tight">
+                Pipeline
+              </h2>
+              <p className="text-sm text-ink-soft">Sites to payroll week, in the order work flows through the office.</p>
+            </div>
+            <ol className="grid divide-y divide-line lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+              {pipeline.map((stage) => (
+                <li key={stage.step} className="flex flex-col gap-1.5 p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line-strong font-mono text-[11px] font-semibold">
+                      {stage.step}
+                    </span>
+                    <h3 className="text-sm font-semibold">{stage.title}</h3>
+                    {stage.tone !== "ok" ? (
+                      <span
+                        aria-hidden="true"
+                        className={`ml-auto size-2 shrink-0 rounded-full ${
+                          stage.tone === "danger" ? "bg-danger" : "bg-warn"
+                        }`}
+                      />
+                    ) : null}
+                  </div>
+                  <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+                    <span className="font-display text-2xl font-semibold leading-none tracking-tight tabular-nums">
+                      {stage.metric}
+                    </span>
+                    <span className="text-xs text-ink-soft">
                       {stage.unit}
                       {stage.metric === 1 ? "" : "s"}
                     </span>
                   </p>
-                  <p className="font-mono text-[11px] leading-snug text-ink-soft">{stage.detail}</p>
+                  <p className="text-xs leading-snug text-ink-soft">{stage.detail}</p>
                   <Link
                     href={stage.href}
-                    className="mt-auto inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline"
+                    className="mt-auto inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline decoration-1 underline-offset-2 hover:no-underline"
                   >
                     {stage.cta}
                   </Link>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section aria-labelledby="portfolio-heading">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="portfolio-heading" className="font-display text-xl font-semibold">
-                Portfolio
-              </h2>
-              <p className="font-mono text-xs text-ink-soft">Workforce, sites, and payroll week totals</p>
-            </div>
-            <div className="panel grid gap-px overflow-hidden bg-line sm:grid-cols-3 xl:grid-cols-6">
-              {portfolio.map((stat) => (
-                <div key={stat.label} className="bg-surface px-4 py-4">
-                  <p className="font-mono text-[11px] text-ink-soft">{stat.label.toUpperCase()}</p>
-                  <p className="mt-1 font-display text-3xl font-semibold">{stat.value}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        </>
-      )}
-
-      {canReadAudit ? (
-        <section aria-labelledby="recent-heading" className="panel">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
-            <h2 id="recent-heading" className="font-display text-xl font-semibold">
-              Latest recorded changes
-            </h2>
-            <Link href="/app/ledger" className="text-sm font-semibold text-accent-dark underline">
-              Open the full ledger
-            </Link>
-          </div>
-          {recent.length === 0 ? (
-            <p className="px-4 py-5 text-[15px] text-ink-soft">
-              No changes recorded yet. Adding a worker or project writes the first ledger entry.
-            </p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {recent.map((entry) => (
-                <li
-                  key={entry.seq}
-                  className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
-                >
-                  <p className="text-[15px]">
-                    <span className="font-semibold">{entry.actorName ?? "System"}</span>{" "}
-                    <span className="font-mono text-xs text-ink-soft">{entry.action}</span>
-                  </p>
-                  <p className="font-mono text-xs text-ink-soft">{formatDateTime(entry.occurredAt)}</p>
                 </li>
               ))}
-            </ul>
-          )}
-        </section>
-      ) : (
-        <section className="panel p-5">
-          <h2 className="font-display text-xl font-semibold">Your workspace</h2>
-          <p className="mt-1 text-[15px] text-ink-soft">
-            Open{" "}
-            <Link href="/app/workers" className="font-semibold text-accent-dark underline">
-              Workers
-            </Link>
-            ,{" "}
-            <Link href="/app/projects" className="font-semibold text-accent-dark underline">
-              Projects
-            </Link>
-            , or{" "}
-            <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
-              Attendance
-            </Link>{" "}
-            to review punches, record manual corrections, and approve days for payroll.
-          </p>
-        </section>
+            </ol>
+          </section>
+
+          <div className="grid gap-4 lg:grid-cols-12">
+            {canReadAudit ? (
+              <section aria-labelledby="recent-heading" className="panel lg:col-span-7">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+                  <h2 id="recent-heading" className="font-display text-xl font-semibold tracking-tight">
+                    Latest recorded changes
+                  </h2>
+                  <Link
+                    href="/app/ledger"
+                    className="text-sm font-semibold text-accent-dark underline decoration-1 underline-offset-2 hover:no-underline"
+                  >
+                    Open the full ledger
+                  </Link>
+                </div>
+                {recent.length === 0 ? (
+                  <p className="px-4 py-5 text-[15px] text-ink-soft">
+                    No changes recorded yet. Adding a worker or project writes the first ledger entry.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-line">
+                    {recent.map((entry) => (
+                      <li
+                        key={entry.seq}
+                        className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+                      >
+                        <p className="text-[15px]">
+                          <span className="font-semibold">{entry.actorName ?? "System"}</span>{" "}
+                          <span className="font-mono text-xs text-ink-soft">{entry.action}</span>
+                        </p>
+                        <p className="font-mono text-xs text-ink-soft">{formatDateTime(entry.occurredAt)}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ) : (
+              <section className="panel p-5 lg:col-span-7">
+                <h2 className="font-display text-xl font-semibold tracking-tight">Your workspace</h2>
+                <p className="mt-1 text-[15px] text-ink-soft">
+                  Open{" "}
+                  <Link href="/app/workers" className="font-semibold text-accent-dark underline">
+                    Workers
+                  </Link>
+                  ,{" "}
+                  <Link href="/app/projects" className="font-semibold text-accent-dark underline">
+                    Projects
+                  </Link>
+                  , or{" "}
+                  <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
+                    Attendance
+                  </Link>{" "}
+                  to review punches, record manual corrections, and approve days for payroll.
+                </p>
+              </section>
+            )}
+
+            <section aria-labelledby="portfolio-heading" className="panel self-start lg:col-span-5">
+              <h2 id="portfolio-heading" className="border-b border-line px-4 py-3 font-display text-xl font-semibold tracking-tight">
+                Portfolio
+              </h2>
+              <dl className="divide-y divide-line">
+                {portfolio.map((stat) => (
+                  <div key={stat.label} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                    <dt className="text-sm text-ink-soft">{stat.label}</dt>
+                    <dd className="font-display text-lg font-semibold tabular-nums">{stat.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </div>
+        </>
       )}
     </div>
   );
