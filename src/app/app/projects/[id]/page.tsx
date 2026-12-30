@@ -138,7 +138,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const projectActive = project.status === "active";
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <div>
         <Link href="/app/projects" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
           Back to projects
@@ -154,7 +154,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         </p>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section aria-labelledby="project-info-heading" className="panel">
           <div className="border-b border-line px-4 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -182,9 +182,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
                 </summary>
                 <div className="border-t border-line px-4 py-4">
-                  <ActionForm action={updateProject} submitLabel="Save project" pendingLabel="Saving..." className="flex flex-col gap-3">
+                  <ActionForm action={updateProject} submitLabel="Save project" pendingLabel="Saving..." className="flex flex-col gap-4">
                     <input type="hidden" name="projectId" value={project.id} />
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <label htmlFor="p-code" className="field-label">
                           Project code
@@ -364,7 +364,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       </p>
                       {canWrite ? (
                         <details className="text-xs">
-                          <summary className="inline-flex min-h-9 cursor-pointer items-center font-semibold text-accent-dark underline">
+                          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent-dark underline">
                             End assignment
                           </summary>
                           <div className="mt-1">

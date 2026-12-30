@@ -59,7 +59,7 @@ function MoneyInput({
       step="0.01"
       required
       defaultValue={inputValue(value)}
-      className="sheet-input font-mono"
+      className="field-input text-right font-mono"
     />
   );
 }
@@ -330,8 +330,8 @@ export default async function WeeklyPayrollSheetPage({
         </p>
       </header>
 
-      <div className="flex flex-wrap items-end gap-3 print:hidden">
-        <form method="get" action="/app/payroll/weekly" className="panel flex flex-wrap items-end gap-3 p-4">
+      <div className="panel flex flex-wrap items-end gap-3 p-4 print:hidden">
+        <form method="get" action="/app/payroll/weekly" className="flex flex-wrap items-end gap-3">
           <div>
             <label htmlFor="week-start" className="field-label">
               Week (Sun–Sat)

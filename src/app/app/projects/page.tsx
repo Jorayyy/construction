@@ -76,7 +76,7 @@ export default async function ProjectsPage({
         ) : null}
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section aria-labelledby="project-list-heading">
           <h2 id="project-list-heading" className="sr-only">
             Project list
@@ -153,7 +153,7 @@ export default async function ProjectsPage({
               The geofence center is the site gate. Radius is in meters.
             </p>
             <ActionForm action={createProject} submitLabel="Add project" pendingLabel="Adding..." className="flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="project-code" className="field-label">
                     Project code
@@ -179,7 +179,7 @@ export default async function ProjectsPage({
                 </label>
                 <input id="project-location" name="locationText" className="field-input" autoComplete="off" />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="project-lat" className="field-label">
                     Latitude

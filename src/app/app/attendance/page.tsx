@@ -356,7 +356,7 @@ export default async function AttendancePage({
                       <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent-dark">
                         {pendingApproval ? "Approve or flag this day" : "Change review"}
                       </summary>
-                      <div className="mt-1 flex flex-wrap items-start gap-3">
+                      <div className="mt-1 flex flex-wrap items-end gap-3">
                         <ActionForm action={reviewAttendanceDay} submitLabel="Approve day" pendingLabel="Saving..." submitClassName="btn btn-ink">
                           <input type="hidden" name="workerId" value={row.workerId} />
                           <input type="hidden" name="projectId" value={row.projectId} />
@@ -374,17 +374,20 @@ export default async function AttendancePage({
                           <input type="hidden" name="projectId" value={row.projectId} />
                           <input type="hidden" name="workDate" value={day} />
                           <input type="hidden" name="status" value="flagged" />
-                          <label className="field-label mb-0">
-                            Reason for flag
+                          <div>
+                            <label htmlFor={`flag-${row.workerId}-${day}`} className="field-label">
+                              Reason for flag
+                            </label>
                             <input
+                              id={`flag-${row.workerId}-${day}`}
                               name="note"
                               required
                               minLength={3}
                               maxLength={200}
-                              placeholder="Missing punch-out, wrong site…"
-                              className="field-input mt-1 font-normal sm:w-72"
+                              placeholder="Missing punch-out, wrong site."
+                              className="field-input sm:w-72"
                             />
-                          </label>
+                          </div>
                         </ActionForm>
                       </div>
                     </details>
@@ -396,7 +399,7 @@ export default async function AttendancePage({
         )}
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <details className="panel">
           <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
             <span>

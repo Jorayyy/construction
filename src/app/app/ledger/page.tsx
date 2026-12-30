@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { requirePageUser } from "@/lib/auth/session";
 import { verifyAuditChain } from "@/lib/audit-hash";
@@ -9,10 +10,32 @@ import { formatDateTime } from "@/lib/format";
 export const metadata: Metadata = { title: "Ledger" };
 export const instant = false;
 
-const PAGE_LIMIT = 200;
+const PAGE_LIMIT = 25;
 
-export default async function LedgerPage() {
+function ledgerHref(page: number): string {
+  return page === 1 ? "/app/ledger" : `/app/ledger?page=${page}`;
+}
+
+function pageNumbers(current: number, total: number): (number | "ellipsis-start" | "ellipsis-end")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+
+  const pages: (number | "ellipsis-start" | "ellipsis-end")[] = [1];
+  if (current > 3) pages.push("ellipsis-start");
+  for (let page = Math.max(2, current - 1); page <= Math.min(total - 1, current + 1); page++) {
+    pages.push(page);
+  }
+  if (current < total - 2) pages.push("ellipsis-end");
+  pages.push(total);
+  return pages;
+}
+
+export default async function LedgerPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
   await requirePageUser("audit.read");
+  const sp = await searchParams;
 
   // shortcut: verifies the whole audit log for integrity on each visit; switch to a stored checkpoint when the log grows past tens of thousands of rows.
   const allRows = await db
@@ -48,7 +71,12 @@ export default async function LedgerPage() {
     })),
   );
 
-  const shown = allRows.slice(-PAGE_LIMIT).reverse();
+  const totalPages = Math.max(1, Math.ceil(allRows.length / PAGE_LIMIT));
+  const requestedPage = typeof sp.page === "string" && /^\d+$/.test(sp.page) ? Number(sp.page) : 1;
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const end = Math.max(0, allRows.length - (currentPage - 1) * PAGE_LIMIT);
+  const start = Math.max(0, end - PAGE_LIMIT);
+  const shown = allRows.slice(start, end).reverse();
 
   return (
     <div className="flex flex-col gap-6">
@@ -98,13 +126,11 @@ export default async function LedgerPage() {
         <section aria-labelledby="records-heading">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="records-heading" className="font-display text-xl font-semibold">
-              Latest {shown.length} record{shown.length === 1 ? "" : "s"}
+              Ledger records
             </h2>
-            {allRows.length > PAGE_LIMIT ? (
-              <p className="font-mono text-xs text-ink-soft">
-                Showing newest {PAGE_LIMIT} of {allRows.length}
-              </p>
-            ) : null}
+            <p className="font-mono text-xs text-ink-soft">
+              Showing {start + 1}-{end} of {allRows.length} · Page {currentPage} of {totalPages}
+            </p>
           </div>
           <ol className="panel divide-y divide-line">
             {shown.map((entry) => {
@@ -137,6 +163,56 @@ export default async function LedgerPage() {
               );
             })}
           </ol>
+
+          {totalPages > 1 ? (
+            <nav
+              aria-label="Ledger pagination"
+              className="mt-4 flex flex-wrap items-center justify-between gap-3"
+            >
+              <p className="font-mono text-xs text-ink-soft">
+                Page {currentPage} of {totalPages}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {currentPage > 1 ? (
+                  <Link href={ledgerHref(currentPage - 1)} className="btn px-3" aria-label="Previous ledger page">
+                    Previous
+                  </Link>
+                ) : (
+                  <span aria-disabled="true" className="btn pointer-events-none px-3 opacity-50">
+                    Previous
+                  </span>
+                )}
+
+                {pageNumbers(currentPage, totalPages).map((page) =>
+                  typeof page === "number" ? (
+                    <Link
+                      key={page}
+                      href={ledgerHref(page)}
+                      aria-current={page === currentPage ? "page" : undefined}
+                      aria-label={`Page ${page}`}
+                      className={`btn min-w-11 px-3 ${page === currentPage ? "btn-ink" : ""}`}
+                    >
+                      {page}
+                    </Link>
+                  ) : (
+                    <span key={page} aria-hidden="true" className="px-1 font-mono text-xs text-ink-soft">
+                      ...
+                    </span>
+                  ),
+                )}
+
+                {currentPage < totalPages ? (
+                  <Link href={ledgerHref(currentPage + 1)} className="btn px-3" aria-label="Next ledger page">
+                    Next
+                  </Link>
+                ) : (
+                  <span aria-disabled="true" className="btn pointer-events-none px-3 opacity-50">
+                    Next
+                  </span>
+                )}
+              </div>
+            </nav>
+          ) : null}
         </section>
       )}
     </div>

@@ -82,7 +82,7 @@ export default async function WorkersPage({
         ) : null}
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section aria-labelledby="roster-heading">
           <h2 id="roster-heading" className="sr-only">
             Worker roster
@@ -192,7 +192,7 @@ export default async function WorkersPage({
                   autoComplete="off"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="worker-code" className="field-label">
                     Worker code
@@ -222,6 +222,9 @@ export default async function WorkersPage({
                     placeholder="••••••"
                     autoComplete="off"
                   />
+                  <span className="field-help">
+                    The PIN works at the kiosk and on the payslip page. Details can be changed later on the worker page.
+                  </span>
                 </div>
               </div>
               <div>
@@ -247,7 +250,6 @@ export default async function WorkersPage({
                   defaultValue={todayManila()}
                   className="field-input"
                 />
-                <span className="field-help">The PIN works at the kiosk and on the payslip page. Details can be changed later on the worker page.</span>
               </div>
               <div>
                 <label htmlFor="worker-baseRate" className="field-label">

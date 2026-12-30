@@ -37,7 +37,7 @@ export default async function AccessPage() {
         </p>
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section aria-labelledby="staff-heading">
           <h2 id="staff-heading" className="mb-2 font-display text-xl font-semibold">
             Staff accounts

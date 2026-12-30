@@ -23,34 +23,58 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ];
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="bg-ink text-white print:hidden">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 px-4">
-          <p className="py-2 font-display text-base font-bold uppercase leading-tight tracking-wide sm:text-lg">
+    <div className="min-h-dvh md:flex print:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface md:flex print:hidden">
+        <div className="border-b border-line px-5 py-5">
+          <p className="font-display text-[15px] font-bold uppercase leading-tight tracking-[0.04em] text-ink">
             <span className="block">Cebu Megastress</span>
             <span className="block">Post-Tensioning, Inc.</span>
           </p>
-          <div className="hidden md:block">
-            <NavLinks items={items} variant="top" />
+        </div>
+
+        <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 py-4">
+          <NavLinks items={items} variant="sidebar" />
+        </nav>
+
+        <div className="border-t border-line px-4 py-4">
+          <div className="mb-3 min-w-0 px-1">
+            <p className="truncate text-sm font-semibold">{user.fullName}</p>
+            <p className="font-mono text-[11px] text-ink-soft">{ROLE_LABELS[user.role]}</p>
           </div>
-          <div className="ml-auto flex items-center gap-3 py-2">
-            <div className="text-right leading-tight">
-              <p className="text-sm font-semibold">{user.fullName}</p>
+          <form action={logoutAction}>
+            <button type="submit" className="btn w-full">
+              Sign out
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <div className="flex min-h-dvh flex-1 flex-col md:pl-60 print:pl-0">
+        <header className="bg-ink text-white md:hidden print:hidden">
+          <div className="flex items-center gap-3 px-4 py-3">
+            <p className="min-w-0 flex-1 font-display text-[13px] font-bold uppercase leading-tight tracking-wide sm:text-base">
+              <span className="block">Cebu Megastress</span>
+              <span className="block">Post-Tensioning, Inc.</span>
+            </p>
+            <div className="hidden text-right leading-tight sm:block">
+              <p className="max-w-40 truncate text-sm font-semibold">{user.fullName}</p>
               <p className="font-mono text-[11px] text-[#aebbc2]">{ROLE_LABELS[user.role]}</p>
             </div>
             <form action={logoutAction}>
               <button
                 type="submit"
-                className="btn border-[#3a4b57] bg-transparent px-3 text-white hover:bg-[#1f3444]"
+                className="btn border-[#3a4b57] bg-transparent px-3 text-white hover:border-[#3a4b57] hover:bg-[#1f3444]"
               >
                 Sign out
               </button>
             </form>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 md:pb-10 print:max-w-none print:p-0">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 md:px-8 md:py-8 md:pb-10 print:max-w-none print:p-0">
+          {children}
+        </main>
+      </div>
 
       <nav
         aria-label="Primary"

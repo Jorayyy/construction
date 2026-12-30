@@ -19,9 +19,9 @@ export function ScheduleFields({
   hint: string;
 }) {
   return (
-    <fieldset className="flex flex-col gap-3 rounded border border-line p-3">
+    <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
       <legend className="px-1 text-sm font-semibold">{legend}</legend>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor={`${idPrefix}-shift-start`} className="field-label">
             Shift start

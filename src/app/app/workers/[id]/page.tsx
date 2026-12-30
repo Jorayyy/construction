@@ -92,7 +92,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
         </p>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
           {canWrite ? (
             <section aria-labelledby="profile-heading" className="panel p-5">
@@ -287,7 +287,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
           ) : null}
         </div>
 
-        <section aria-labelledby="assignments-heading" className="flex flex-col gap-4">
+        <section aria-labelledby="assignments-heading" className="flex flex-col gap-6">
           <div className="panel">
             <div className="border-b border-line px-4 py-3">
               <h2 id="assignments-heading" className="font-display text-xl font-semibold">
