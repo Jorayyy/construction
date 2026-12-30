@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
-import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
-import { PrintButton } from "@/components/print-button";
+import { WeeklyPrintModal } from "@/components/weekly-print-modal";
 import { saveWeeklySheet } from "@/lib/actions/payroll";
 import { addDays } from "@/lib/attendance";
 import { requirePageUser } from "@/lib/auth/session";
-import { db } from "@/lib/db";
-import { payrollSnapshots, users } from "@/lib/db/schema";
-import { formatDate, formatDateTime, formatTime, peso, todayManila } from "@/lib/format";
+import { formatDate, formatTime, peso, todayManila } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { loadWeeklySheet, type WeeklySheetData } from "@/lib/weekly-sheet-data";
 import { weekStartOf, weekLabel, type WeeklySheetRow } from "@/lib/weekly-sheet";
@@ -303,19 +300,12 @@ export default async function WeeklyPayrollSheetPage({
     );
   }
 
-  const [snapshot] = await db
-    .select({ savedAt: payrollSnapshots.savedAt, savedByName: users.fullName })
-    .from(payrollSnapshots)
-    .innerJoin(users, eq(users.id, payrollSnapshots.savedBy))
-    .where(eq(payrollSnapshots.weekStart, data.weekStart))
-    .limit(1);
-
   const missingSchedules = [
     ...new Map(
       data.rows
         .flatMap((row) => row.dtr)
         .filter((day) => !day.hasSchedule)
-        .map((day) => [day.projectId, { code: day.projectCode, name: day.projectName }]),
+        .map((day) => [day.projectId, { id: day.projectId, code: day.projectCode, name: day.projectName }]),
     ).values(),
   ];
 
@@ -357,17 +347,26 @@ export default async function WeeklyPayrollSheetPage({
         <Link href="/app/payroll/weekly" className="btn">
           This week
         </Link>
-        <PrintButton />
-        {snapshot ? (
-          <p className="w-full font-mono text-xs text-ink-soft">
-            Last snapshot: {formatDateTime(snapshot.savedAt)} by {snapshot.savedByName}. Snapshots are for printing and
-            records; this preview is always recalculated live.
-          </p>
-        ) : (
-          <p className="w-full font-mono text-xs text-ink-soft">
-            No snapshot saved for this week yet. The preview is always recalculated live.
-          </p>
-        )}
+        <WeeklyPrintModal
+          weekLabel={weekLabel(data.weekStart)}
+          rows={data.rows.map((row) => ({
+            workerId: row.workerId,
+            workerName: row.workerName,
+            workerCode: row.workerCode,
+            days: row.dtr.length,
+            basicPay: row.basicPay,
+            lateUndertimeDeduction: row.lateUndertimeDeduction,
+            overtimeRate: row.overtimeRate,
+            overtimeHours: row.overtimeHours,
+            allowance: row.allowance,
+            deduction: row.deduction,
+            caLiquidation: row.caLiquidation,
+            total: row.total,
+          }))}
+        />
+        <p className="w-full font-mono text-xs text-ink-soft">
+          This preview is always recalculated live from approved attendance.
+        </p>
       </div>
 
       <section className="panel overflow-hidden print:border-0">
@@ -380,19 +379,34 @@ export default async function WeeklyPayrollSheetPage({
         </div>
 
         {missingSchedules.length > 0 ? (
-          <div className="border-b border-line px-4 py-3 print:hidden">
-            <p role="note" className="text-sm text-warn">
-              Late and undertime were not computed for{" "}
-              {missingSchedules.map((project, index) => (
-                <span key={project.code}>
-                  {index > 0 ? ", " : ""}
-                  <Link href="/app/projects" className="underline">
-                    {project.name} ({project.code})
-                  </Link>
-                </span>
-              ))}
-              . Set shift times on each project page.
-            </p>
+          <div role="note" className="border-b border-line border-l-4 border-l-warn bg-[#fdf6e3] px-4 py-3 print:hidden">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+              <span className="status-chip shrink-0 self-start" data-tone="warn">
+                Needs attention
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-ink">
+                  Shift times missing for {missingSchedules.length} project{missingSchedules.length === 1 ? "" : "s"}
+                </p>
+                <p className="mt-1 text-sm text-ink-soft">
+                  Late and undertime are not computed for these projects until shift times are set. Open a project and
+                  edit Site details to set shift start, shift end, and break.
+                </p>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {missingSchedules.map((project) => (
+                    <li key={project.id}>
+                      <Link
+                        href={`/app/projects/${project.id}`}
+                        className="status-chip bg-surface transition-colors duration-150 hover:bg-paper"
+                        data-tone="warn"
+                      >
+                        {project.name} ({project.code})
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </div>
         ) : null}
 
@@ -407,8 +421,13 @@ export default async function WeeklyPayrollSheetPage({
         ) : canWrite ? (
           <ActionForm
             action={saveWeeklySheet}
-            submitLabel="Save snapshot"
-            pendingLabel="Saving snapshot..."
+            submitLabel="Save edits"
+            pendingLabel="Saving..."
+            confirmText={
+              missingSchedules.length > 0
+                ? `Shift times are missing for ${missingSchedules.length} project${missingSchedules.length === 1 ? "" : "s"}, so late and undertime are not computed for them. Save the edits anyway?`
+                : undefined
+            }
             className="flex flex-col gap-4 p-4 print:p-0"
             submitClassName="btn btn-primary self-start print:hidden"
           >
@@ -420,8 +439,8 @@ export default async function WeeklyPayrollSheetPage({
             </div>
             <TotalsStrip data={data} />
             <p className="text-xs text-ink-soft print:hidden">
-              Saving stores the OT, allowance, deduction, and CA adjustments and a snapshot of this preview for printing
-              and records. The preview itself always recalculates from current attendance.
+              Saving stores the OT, allowance, deduction, and CA adjustments for this week. The preview itself always
+              recalculates from current attendance.
             </p>
           </ActionForm>
         ) : (

@@ -69,7 +69,8 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
         baseRate: workers.baseRate,
       })
       .from(workers)
-      .innerJoin(users, eq(users.id, workers.userId)),
+      .innerJoin(users, eq(users.id, workers.userId))
+      .where(isNull(workers.deletedAt)),
     db
       .select({
         id: projects.id,
@@ -81,7 +82,8 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
         breakStart: projects.breakStart,
         breakEnd: projects.breakEnd,
       })
-      .from(projects),
+      .from(projects)
+      .where(isNull(projects.deletedAt)),
     db
       .select({
         projectId: payComponents.projectId,

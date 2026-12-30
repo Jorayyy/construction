@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import type { ActionResult } from "@/lib/action";
+import { CopyButton } from "@/components/copy-button";
 
 type Props = {
   action: (prev: ActionResult | null, formData: FormData) => Promise<ActionResult>;
@@ -13,6 +14,7 @@ type Props = {
   confirmText?: string;
   submitClassName?: string;
   footer?: ReactNode;
+  persistLinkKey?: string;
 };
 
 export function ActionForm({
@@ -24,8 +26,22 @@ export function ActionForm({
   confirmText,
   submitClassName = "btn btn-primary",
   footer,
+  persistLinkKey,
 }: Props) {
-  const [state, formAction, pending] = useActionState(action, null);
+  const wrappedAction = persistLinkKey
+    ? async (prev: ActionResult | null, formData: FormData) => {
+        const result = await action(prev, formData);
+        if (result.ok && result.link) {
+          try {
+            window.sessionStorage.setItem(persistLinkKey, result.link);
+          } catch {
+            // storage unavailable; the success message still shows the link
+          }
+        }
+        return result;
+      }
+    : action;
+  const [state, formAction, pending] = useActionState(wrappedAction, null);
   const formRef = useRef<HTMLFormElement>(null);
   const lastValues = useRef<Record<string, string> | null>(null);
 
@@ -71,10 +87,18 @@ export function ActionForm({
           {state.error}
         </p>
       ) : null}
-      {state && state.ok && state.message ? (
-        <p role="status" className="form-success">
-          {state.message}
-        </p>
+      {state && state.ok && (state.message || state.link) ? (
+        <div role="status" className="form-success flex flex-col gap-2">
+          {state.message ? <p>{state.message}</p> : null}
+          {state.link ? (
+            <>
+              <p className="break-all font-mono text-xs">{state.link}</p>
+              <div>
+                <CopyButton value={state.link} />
+              </div>
+            </>
+          ) : null}
+        </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className={submitClassName} disabled={pending}>

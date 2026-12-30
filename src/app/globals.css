@@ -372,6 +372,28 @@
     margin: 10mm;
   }
 
+  html:has(dialog[open]) body * {
+    visibility: hidden;
+  }
+
+  html:has(dialog[open]) dialog[open],
+  html:has(dialog[open]) dialog[open] * {
+    visibility: visible;
+  }
+
+  html:has(dialog[open]) dialog[open] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
   body {
     background: #ffffff;
   }

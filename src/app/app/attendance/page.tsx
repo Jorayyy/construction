@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, isNull, lt } from "drizzle-orm";
 import Image from "next/image";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { Modal } from "@/components/modal";
 import { createManualPunch, reviewAttendanceDay } from "@/lib/actions/attendance";
 import { requirePageUser } from "@/lib/auth/session";
 import { manilaDayRange, summarizeDay, type PunchLike } from "@/lib/attendance";
@@ -71,6 +72,8 @@ export default async function AttendancePage({
         and(
           gte(attendancePunches.punchedAt, start),
           lt(attendancePunches.punchedAt, end),
+          isNull(workers.deletedAt),
+          isNull(projects.deletedAt),
           projectFilter ? eq(attendancePunches.projectId, projectFilter) : undefined,
         ),
       )
@@ -162,6 +165,85 @@ export default async function AttendancePage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
+          {canAdjust && !needsSetup ? (
+            <Modal
+              triggerLabel="Add a missed punch"
+              title="Add a missed punch"
+              description="Use this only when the kiosk missed a punch or a punch needs fixing. Your name and reason are recorded in the ledger."
+            >
+              <ActionForm action={createManualPunch} submitLabel="Record manual punch" pendingLabel="Recording..." className="flex flex-col gap-3">
+                <div>
+                  <label htmlFor="mp-worker" className="field-label">
+                    Worker
+                  </label>
+                  <select id="mp-worker" name="workerId" required className="field-input" defaultValue="">
+                    <option value="" disabled>
+                      Pick a worker
+                    </option>
+                    {workerOptions.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.workerCode} · {w.fullName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="mp-project" className="field-label">
+                    Project
+                  </label>
+                  <select id="mp-project" name="projectId" required className="field-input" defaultValue={projectFilter ?? ""}>
+                    <option value="" disabled>
+                      Pick a project
+                    </option>
+                    {projectOptions.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} · {p.name}
+                        {p.status === "archived" ? " (archived)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="mp-kind" className="field-label">
+                      Punch
+                    </label>
+                    <select id="mp-kind" name="kind" required className="field-input" defaultValue="clock_in">
+                      <option value="clock_in">Clock in</option>
+                      <option value="clock_out">Clock out</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="mp-time" className="field-label">
+                      Time
+                    </label>
+                    <input id="mp-time" name="time" type="time" defaultValue="07:00" required className="field-input font-mono" />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="mp-date" className="field-label">
+                    Work date
+                  </label>
+                  <input id="mp-date" name="date" type="date" defaultValue={day} max={today} required className="field-input" />
+                </div>
+                <div>
+                  <label htmlFor="mp-note" className="field-label">
+                    Reason
+                  </label>
+                  <input
+                    id="mp-note"
+                    name="note"
+                    required
+                    minLength={3}
+                    maxLength={300}
+                    placeholder="Phone battery died at knock-off"
+                    className="field-input"
+                    autoComplete="off"
+                  />
+                </div>
+              </ActionForm>
+            </Modal>
+          ) : null}
           {canOpenPayroll ? (
             <Link href="/app/payroll/weekly" className="btn">
               Open weekly sheet
@@ -285,7 +367,7 @@ export default async function AttendancePage({
             <Link href="/kiosk" className="font-semibold text-accent-dark underline">
               site kiosk tablet
             </Link>
-            . If the kiosk missed a punch, you can record a manual punch below.
+            . If the kiosk missed a punch, use &ldquo;Add a missed punch&rdquo; above.
           </p>
         ) : (
           <ul className="divide-y divide-line">
@@ -399,8 +481,7 @@ export default async function AttendancePage({
         )}
       </section>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <details className="panel">
+      <details className="panel">
           <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
             <span>
               <span id="punches-heading" className="font-display text-xl font-semibold">
@@ -467,95 +548,7 @@ export default async function AttendancePage({
               </ul>
             )}
           </div>
-        </details>
-
-        {canAdjust ? (
-          <section id="manual-punch" aria-labelledby="manual-punch-heading" className="panel scroll-mt-4 p-5">
-            <h2 id="manual-punch-heading" className="font-display text-xl font-semibold">
-              Add a missed punch
-            </h2>
-            <p className="mt-1 mb-4 text-sm text-ink-soft">
-              Use this only when the kiosk missed a punch or a punch needs fixing. Your name and reason are recorded in
-              the ledger.
-            </p>
-            {needsSetup ? (
-              <p className="text-sm text-ink-soft">Add a project and an active worker first.</p>
-            ) : (
-              <ActionForm action={createManualPunch} submitLabel="Record manual punch" pendingLabel="Recording..." className="flex flex-col gap-3">
-                <div>
-                  <label htmlFor="mp-worker" className="field-label">
-                    Worker
-                  </label>
-                  <select id="mp-worker" name="workerId" required className="field-input" defaultValue="">
-                    <option value="" disabled>
-                      Pick a worker
-                    </option>
-                    {workerOptions.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.workerCode} · {w.fullName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="mp-project" className="field-label">
-                    Project
-                  </label>
-                  <select id="mp-project" name="projectId" required className="field-input" defaultValue={projectFilter ?? ""}>
-                    <option value="" disabled>
-                      Pick a project
-                    </option>
-                    {projectOptions.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code} · {p.name}
-                        {p.status === "archived" ? " (archived)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="mp-kind" className="field-label">
-                      Punch
-                    </label>
-                    <select id="mp-kind" name="kind" required className="field-input" defaultValue="clock_in">
-                      <option value="clock_in">Clock in</option>
-                      <option value="clock_out">Clock out</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="mp-time" className="field-label">
-                      Time
-                    </label>
-                    <input id="mp-time" name="time" type="time" defaultValue="07:00" required className="field-input font-mono" />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="mp-date" className="field-label">
-                    Work date
-                  </label>
-                  <input id="mp-date" name="date" type="date" defaultValue={day} max={today} required className="field-input" />
-                </div>
-                <div>
-                  <label htmlFor="mp-note" className="field-label">
-                    Reason
-                  </label>
-                  <input
-                    id="mp-note"
-                    name="note"
-                    required
-                    minLength={3}
-                    maxLength={300}
-                    placeholder="Phone battery died at knock-off"
-                    className="field-input"
-                    autoComplete="off"
-                  />
-                </div>
-              </ActionForm>
-            )}
-          </section>
-        ) : null}
-      </div>
+      </details>
     </div>
   );
 }

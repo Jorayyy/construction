@@ -2,7 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { ActionError } from "@/lib/auth/session";
 
-export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
+export type ActionResult = { ok: true; message?: string; link?: string } | { ok: false; error: string };
 
 export function isRedirectError(error: unknown): boolean {
   return (

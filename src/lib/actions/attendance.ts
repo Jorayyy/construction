@@ -72,7 +72,8 @@ export async function createDevice(_prev: ActionResult | null, formData: FormDat
     const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
     return {
       ok: true,
-      message: `Kiosk link ready. Copy it now — it is shown only once: ${proto}://${host}/kiosk?d=${token}`,
+      message: "Kiosk link ready. Copy it now — it is shown only once.",
+      link: `${proto}://${host}/kiosk?d=${token}`,
     };
   });
 }

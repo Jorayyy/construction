@@ -7,11 +7,10 @@ import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action"
 import { appendAudit } from "@/lib/audit";
 import { ActionError, authorize } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { payrollItems, payrollRuns, payrollSnapshots, projects, weeklySheetEntries, workers } from "@/lib/db/schema";
+import { payrollItems, payrollRuns, projects, weeklySheetEntries, workers } from "@/lib/db/schema";
 import { buildPayrollItems } from "@/lib/payroll-run";
 import { payrollRunActionSchema, payrollRunCreateSchema, weeklySheetEntrySchema } from "@/lib/validation";
 import { weekStartOf } from "@/lib/weekly-sheet";
-import { loadWeeklySheet } from "@/lib/weekly-sheet-data";
 
 function revalidatePayroll(runId?: string) {
   revalidatePath("/app/payroll");
@@ -287,19 +286,10 @@ export async function saveWeeklySheet(_prev: ActionResult | null, formData: Form
       });
     });
 
-    const snapshot = await loadWeeklySheet(weekStart);
-    await db
-      .insert(payrollSnapshots)
-      .values({ weekStart, payload: snapshot, savedBy: actor.id })
-      .onConflictDoUpdate({
-        target: payrollSnapshots.weekStart,
-        set: { payload: snapshot, savedBy: actor.id, savedAt: new Date() },
-      });
-
     revalidatePath("/app/payroll/weekly");
     return {
       ok: true,
-      message: `Snapshot saved for ${entries.length} worker${entries.length === 1 ? "" : "s"} (${snapshot.rows.length} in preview).`,
+      message: `Saved adjustments for ${entries.length} worker${entries.length === 1 ? "" : "s"}.`,
     };
   });
 }

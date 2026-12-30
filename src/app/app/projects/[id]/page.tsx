@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { AssignmentRateFields } from "@/components/assignment-rate-fields";
+import { KioskCreatedLink } from "@/components/kiosk-created-link";
 import { ScheduleFields } from "@/components/schedule-fields";
 import {
   createAssignment,
@@ -627,7 +628,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         submitLabel="Revoke"
                         pendingLabel="Revoking..."
                         submitClassName="btn btn-danger px-3"
-                        confirmText={`Revoke kiosk "${d.label}"? The tablet will stop accepting punches immediately.`}
+                        confirmText={`Revoke kiosk "${d.label}"? The tablet will stop accepting punches immediately. After revoking, pair a new kiosk to get a fresh link.`}
                       >
                         <input type="hidden" name="deviceId" value={d.id} />
                       </ActionForm>
@@ -636,10 +637,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 ))}
               </ul>
             )}
+            {activeDevice ? <KioskCreatedLink projectId={project.id} /> : null}
             {canManageDevices ? (
               activeDevice ? (
                 <p className="border-t border-line px-4 py-3 text-xs text-ink-soft">
-                  One active kiosk per project. Revoke the current kiosk to pair a new one.
+                  One active kiosk per project. The link is shown only when created — revoke the current kiosk to
+                  pair a new one and get a fresh link.
                 </p>
               ) : (
                 <details className="group border-t border-line">
@@ -649,7 +652,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
                   </summary>
                   <div className="border-t border-line px-4 py-4">
-                    <ActionForm action={createDevice} submitLabel="Create kiosk link" pendingLabel="Creating..." className="flex flex-col gap-3">
+                    <ActionForm
+                      action={createDevice}
+                      submitLabel="Create kiosk link"
+                      pendingLabel="Creating..."
+                      className="flex flex-col gap-3"
+                      persistLinkKey={`kiosk-link:${project.id}`}
+                    >
                       <input type="hidden" name="projectId" value={project.id} />
                       <div>
                         <label htmlFor="dev-label" className="field-label">
