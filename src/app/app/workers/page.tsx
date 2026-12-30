@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, or } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { createGroup, setWorkerGroup } from "@/lib/actions/groups";
 import { createWorker, deleteWorker } from "@/lib/actions/workers";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { projectAssignments, projects, users, workers } from "@/lib/db/schema";
+import { groupMembers, groups, projectAssignments, projects, users, workers } from "@/lib/db/schema";
 import { can } from "@/lib/rbac";
 import { todayManila } from "@/lib/format";
 
@@ -19,10 +20,12 @@ export default async function WorkersPage({
 }) {
   const user = await requirePageUser("workers.read");
   const canWrite = can(user.role, "workers.write");
+  const canAssign = can(user.role, "assignments.write");
   const sp = await searchParams;
   const showAll = (Array.isArray(sp.show) ? sp.show[0] : sp.show) === "all";
+  const today = todayManila();
 
-  const [rows, openAssignments] = await Promise.all([
+  const [rows, openAssignments, groupRows, groupMemberships] = await Promise.all([
     db
       .select({
         id: users.id,
@@ -42,6 +45,27 @@ export default async function WorkersPage({
       .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
       .where(and(isNull(projectAssignments.endDate), isNull(projectAssignments.deletedAt), isNull(projects.deletedAt)))
       .orderBy(asc(projects.name)),
+    db.select({ id: groups.id, name: groups.name }).from(groups).orderBy(asc(groups.name)),
+    db
+      .select({
+        groupId: groupMembers.groupId,
+        groupName: groups.name,
+        workerId: groupMembers.workerId,
+        workerName: users.fullName,
+        workerCode: workers.workerCode,
+      })
+      .from(groupMembers)
+      .innerJoin(groups, eq(groups.id, groupMembers.groupId))
+      .innerJoin(users, eq(users.id, groupMembers.workerId))
+      .innerJoin(workers, eq(workers.userId, groupMembers.workerId))
+      .where(
+        and(
+          lte(groupMembers.startDate, today),
+          or(isNull(groupMembers.endDate), gte(groupMembers.endDate, today)),
+          isNull(workers.deletedAt),
+        ),
+      )
+      .orderBy(asc(groups.name), asc(workers.workerCode)),
   ]);
 
   const openSites = new Map<string, string[]>();
@@ -49,6 +73,14 @@ export default async function WorkersPage({
     const sites = openSites.get(row.workerId) ?? [];
     sites.push(row.projectName);
     openSites.set(row.workerId, sites);
+  }
+  const workerGroup = new Map<string, string>();
+  const membersByGroup = new Map<string, { workerId: string; workerName: string; workerCode: string }[]>();
+  for (const row of groupMemberships) {
+    workerGroup.set(row.workerId, row.groupName);
+    const list = membersByGroup.get(row.groupId) ?? [];
+    list.push({ workerId: row.workerId, workerName: row.workerName, workerCode: row.workerCode });
+    membersByGroup.set(row.groupId, list);
   }
   const activeCount = rows.filter((r) => r.status === "active").length;
   const inactiveCount = rows.length - activeCount;
@@ -130,6 +162,9 @@ export default async function WorkersPage({
                       </span>
                       <span className="text-sm text-ink-soft">
                         {activeSites.length > 0 ? activeSites.join(", ") : "No active site"}
+                      </span>
+                      <span className="text-sm text-ink-soft">
+                        {workerGroup.get(worker.id) ? `Group: ${workerGroup.get(worker.id)}` : "No group"}
                       </span>
                     </Link>
                     {canWrite && worker.status === "inactive" ? (
@@ -264,6 +299,132 @@ export default async function WorkersPage({
           </section>
         ) : null}
       </div>
+
+      <section id="group" aria-labelledby="group-heading" className="panel scroll-mt-4 p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="group-heading" className="font-display text-xl font-semibold tracking-tight">
+              Group
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-ink-soft">
+              Crews that the Schedule calendar sends to projects. Swapping a worker to another group takes effect from the chosen date; earlier days keep the previous group.
+            </p>
+          </div>
+          {canAssign ? (
+            <Link href="/app/schedule" className="btn">
+              Open schedule calendar
+            </Link>
+          ) : null}
+        </div>
+
+        <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div>
+            <h3 className="text-sm font-semibold">Groups</h3>
+            {groupRows.length === 0 ? (
+              <p className="mt-2 text-sm text-ink-soft">No groups yet.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+                {groupRows.map((group) => {
+                  const members = membersByGroup.get(group.id) ?? [];
+                  return (
+                    <li key={group.id} className="px-3 py-3">
+                      <p className="font-semibold">
+                        {group.name}{" "}
+                        <span className="font-normal text-ink-soft">
+                          · {members.length} member{members.length === 1 ? "" : "s"}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-sm text-ink-soft">
+                        {members.length > 0
+                          ? members.map((member) => `${member.workerCode} ${member.workerName}`).join(", ")
+                          : "No members as of today"}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {canAssign ? (
+            <div className="flex flex-col gap-5">
+              <ActionForm
+                action={createGroup}
+                submitLabel="Create group"
+                pendingLabel="Creating..."
+                className="flex flex-col gap-3 rounded-lg border border-line p-4"
+              >
+                <div>
+                  <label htmlFor="group-name" className="field-label">
+                    New group name
+                  </label>
+                  <input
+                    id="group-name"
+                    name="name"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    className="field-input"
+                    placeholder="Group 1"
+                    autoComplete="off"
+                  />
+                </div>
+              </ActionForm>
+
+              <ActionForm
+                action={setWorkerGroup}
+                submitLabel="Save group"
+                pendingLabel="Saving..."
+                className="flex flex-col gap-3 rounded-lg border border-line p-4"
+              >
+                <div>
+                  <label htmlFor="group-worker" className="field-label">
+                    Worker
+                  </label>
+                  <select id="group-worker" name="workerId" required className="field-input" defaultValue="">
+                    <option value="" disabled>
+                      Pick a worker
+                    </option>
+                    {rows.map((worker) => (
+                      <option key={worker.id} value={worker.id}>
+                        {worker.workerCode} · {worker.fullName}
+                        {workerGroup.get(worker.id) ? ` (${workerGroup.get(worker.id)})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="group-target" className="field-label">
+                    Group
+                  </label>
+                  <select id="group-target" name="groupId" className="field-input" defaultValue="">
+                    <option value="">No group</option>
+                    {groupRows.map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {group.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="group-effective" className="field-label">
+                    Effective date
+                  </label>
+                  <input
+                    id="group-effective"
+                    name="effectiveDate"
+                    type="date"
+                    required
+                    defaultValue={today}
+                    className="field-input"
+                  />
+                  <span className="field-help">The worker joins the new group from this date. Earlier dates keep the old group.</span>
+                </div>
+              </ActionForm>
+            </div>
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

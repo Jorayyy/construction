@@ -144,6 +144,72 @@ export const projectAssignments = pgTable(
   ],
 );
 
+export const groups = pgTable(
+  "groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull().unique(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [index("groups_name_idx").on(t.name)],
+);
+
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "restrict" }),
+    workerId: uuid("worker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    check("group_members_date_order", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
+    uniqueIndex("group_members_open_worker_unique")
+      .on(t.workerId)
+      .where(sql`${t.endDate} IS NULL`),
+    index("group_members_group_idx").on(t.groupId),
+    index("group_members_worker_idx").on(t.workerId),
+  ],
+);
+
+export const groupSchedules = pgTable(
+  "group_schedules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "restrict" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "restrict" }),
+    workDate: date("work_date", { mode: "string" }).notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex("group_schedules_group_day_unique").on(t.groupId, t.workDate),
+    index("group_schedules_day_idx").on(t.workDate),
+    index("group_schedules_project_idx").on(t.projectId),
+  ],
+);
+
 export const payComponents = pgTable(
   "pay_components",
   {

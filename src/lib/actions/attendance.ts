@@ -1,16 +1,17 @@
 "use server";
 
-import { and, eq, isNull, or, gte, lte } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action";
+import { resolveWorkerProject } from "@/lib/assignment-lookup";
 import { appendAudit } from "@/lib/audit";
 import { newSessionToken, sha256Hex } from "@/lib/auth/crypto";
 import { ActionError, authorize } from "@/lib/auth/session";
 import { manilaDateTime } from "@/lib/attendance";
 import { db } from "@/lib/db";
-import { attendancePunches, attendanceReviews, devices, projectAssignments, projects, users, workers } from "@/lib/db/schema";
+import { attendancePunches, attendanceReviews, devices, projects, users, workers } from "@/lib/db/schema";
 import {
   attendanceReviewSchema,
   deviceCreateSchema,
@@ -139,20 +140,8 @@ export async function createManualPunch(_prev: ActionResult | null, formData: Fo
         .limit(1);
       if (!project) throw new ActionError("Project not found.");
 
-      const [assignment] = await tx
-        .select({ id: projectAssignments.id })
-        .from(projectAssignments)
-        .where(
-          and(
-            eq(projectAssignments.projectId, input.projectId),
-            eq(projectAssignments.workerId, input.workerId),
-            lte(projectAssignments.startDate, input.date),
-            or(isNull(projectAssignments.endDate), gte(projectAssignments.endDate, input.date)),
-            isNull(projectAssignments.deletedAt),
-          ),
-        )
-        .limit(1);
-      if (!assignment) {
+      const assignedProjectId = await resolveWorkerProject(tx, input.workerId, input.date);
+      if (assignedProjectId !== input.projectId) {
         throw new ActionError("That worker was not assigned to this project on that date.");
       }
 

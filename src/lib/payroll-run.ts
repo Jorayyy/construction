@@ -2,37 +2,125 @@ import "server-only";
 import { and, asc, eq, gte, isNull, lt, lte, or } from "drizzle-orm";
 import { manilaDateKey, manilaDayRange, round2, summarizeDay, type PunchLike } from "@/lib/attendance";
 import type { Tx } from "@/lib/db";
-import { attendancePunches, attendanceReviews, payComponents, payrollItems, projectAssignments, users, workers } from "@/lib/db/schema";
+import {
+  attendancePunches,
+  attendanceReviews,
+  groupMembers,
+  groupSchedules,
+  payComponents,
+  payrollItems,
+  projectAssignments,
+  projects,
+  users,
+  workers,
+} from "@/lib/db/schema";
 import { computePayroll } from "@/lib/payroll";
+import { resolvedProjectOn } from "@/lib/schedule-resolution";
 
 export async function buildPayrollItems(
   tx: Tx,
   input: { runId: string; projectId: string; periodStart: string; periodEnd: string },
 ): Promise<number> {
-  const assignments = await tx
+  const [project] = await tx
+    .select({ onsitePremium: projects.onsitePremium })
+    .from(projects)
+    .where(eq(projects.id, input.projectId))
+    .limit(1);
+  if (!project) return 0;
+
+  const workerRows = await tx
     .select({
+      id: users.id,
+      fullName: users.fullName,
+      workerCode: workers.workerCode,
+      baseRate: workers.baseRate,
+    })
+    .from(workers)
+    .innerJoin(users, eq(users.id, workers.userId))
+    .where(isNull(workers.deletedAt));
+  const workerById = new Map(workerRows.map((w) => [w.id, w]));
+
+  const assignmentRows = await tx
+    .select({
+      projectId: projectAssignments.projectId,
       workerId: projectAssignments.workerId,
       dailyRate: projectAssignments.dailyRate,
       startDate: projectAssignments.startDate,
-      fullName: users.fullName,
-      workerCode: workers.workerCode,
+      endDate: projectAssignments.endDate,
     })
     .from(projectAssignments)
-    .innerJoin(users, eq(users.id, projectAssignments.workerId))
-    .innerJoin(workers, eq(workers.userId, projectAssignments.workerId))
     .where(
       and(
-        eq(projectAssignments.projectId, input.projectId),
         lte(projectAssignments.startDate, input.periodEnd),
         or(isNull(projectAssignments.endDate), gte(projectAssignments.endDate, input.periodStart)),
         isNull(projectAssignments.deletedAt),
-        isNull(workers.deletedAt),
       ),
     )
     .orderBy(asc(projectAssignments.startDate));
 
-  const byWorker = new Map<string, (typeof assignments)[number]>();
-  for (const row of assignments) byWorker.set(row.workerId, row);
+  const membershipRows = await tx
+    .select({
+      groupId: groupMembers.groupId,
+      workerId: groupMembers.workerId,
+      startDate: groupMembers.startDate,
+      endDate: groupMembers.endDate,
+    })
+    .from(groupMembers)
+    .where(
+      and(
+        lte(groupMembers.startDate, input.periodEnd),
+        or(isNull(groupMembers.endDate), gte(groupMembers.endDate, input.periodStart)),
+      ),
+    );
+
+  const scheduleRows = await tx
+    .select({
+      groupId: groupSchedules.groupId,
+      workDate: groupSchedules.workDate,
+      projectId: groupSchedules.projectId,
+    })
+    .from(groupSchedules)
+    .where(and(gte(groupSchedules.workDate, input.periodStart), lte(groupSchedules.workDate, input.periodEnd)));
+
+  const assignmentsByWorker = new Map<string, typeof assignmentRows>();
+  for (const row of assignmentRows) {
+    const list = assignmentsByWorker.get(row.workerId) ?? [];
+    list.push(row);
+    assignmentsByWorker.set(row.workerId, list);
+  }
+
+  const roster = new Map<
+    string,
+    { workerId: string; dailyRate: string; fullName: string; workerCode: string }
+  >();
+  for (const row of assignmentRows) {
+    if (row.projectId !== input.projectId) continue;
+    const worker = workerById.get(row.workerId);
+    if (!worker) continue;
+    roster.set(row.workerId, {
+      workerId: row.workerId,
+      dailyRate: row.dailyRate,
+      fullName: worker.fullName,
+      workerCode: worker.workerCode,
+    });
+  }
+  for (const row of scheduleRows) {
+    if (row.projectId !== input.projectId) continue;
+    for (const membership of membershipRows) {
+      if (membership.groupId !== row.groupId) continue;
+      if (membership.startDate > row.workDate) continue;
+      if (membership.endDate && membership.endDate < row.workDate) continue;
+      if (roster.has(membership.workerId)) continue;
+      const worker = workerById.get(membership.workerId);
+      if (!worker) continue;
+      roster.set(membership.workerId, {
+        workerId: membership.workerId,
+        dailyRate: round2(Number(worker.baseRate) + Number(project.onsitePremium)).toFixed(2),
+        fullName: worker.fullName,
+        workerCode: worker.workerCode,
+      });
+    }
+  }
 
   const components = await tx
     .select({
@@ -98,12 +186,21 @@ export async function buildPayrollItems(
     days.set(day, list);
   }
 
-  for (const assignment of byWorker.values()) {
-    const days = byWorkerDay.get(assignment.workerId) ?? new Map<string, PunchLike[]>();
+  for (const entry of roster.values()) {
+    const days = byWorkerDay.get(entry.workerId) ?? new Map<string, PunchLike[]>();
+    const assignments = assignmentsByWorker.get(entry.workerId) ?? [];
     let daysWorked = 0;
     let hoursWorked = 0;
     for (const [day, list] of days) {
-      if (latestReview.get(`${assignment.workerId}:${day}`) !== "approved") continue;
+      if (latestReview.get(`${entry.workerId}:${day}`) !== "approved") continue;
+      const resolved = resolvedProjectOn({
+        workerId: entry.workerId,
+        day,
+        memberships: membershipRows,
+        schedules: scheduleRows,
+        assignments,
+      });
+      if (resolved !== input.projectId) continue;
       const summary = summarizeDay(day, list);
       if (summary && summary.firstIn && summary.lastOut && summary.hours > 0) {
         daysWorked += 1;
@@ -113,7 +210,7 @@ export async function buildPayrollItems(
     hoursWorked = round2(hoursWorked);
 
     const computation = computePayroll({
-      dailyRate: Number(assignment.dailyRate),
+      dailyRate: Number(entry.dailyRate),
       daysWorked,
       hoursWorked,
       components,
@@ -121,10 +218,10 @@ export async function buildPayrollItems(
 
     await tx.insert(payrollItems).values({
       runId: input.runId,
-      workerId: assignment.workerId,
-      workerName: assignment.fullName,
-      workerCode: assignment.workerCode,
-      dailyRate: assignment.dailyRate,
+      workerId: entry.workerId,
+      workerName: entry.fullName,
+      workerCode: entry.workerCode,
+      dailyRate: entry.dailyRate,
       daysWorked: daysWorked.toFixed(2),
       hoursWorked: hoursWorked.toFixed(2),
       basicPay: computation.basicPay.toFixed(2),
@@ -135,5 +232,5 @@ export async function buildPayrollItems(
     });
   }
 
-  return byWorker.size;
+  return roster.size;
 }

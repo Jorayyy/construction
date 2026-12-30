@@ -1,11 +1,12 @@
-import { and, desc, eq, gte, isNull, lt, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { z } from "zod";
+import { resolveWorkerProject } from "@/lib/assignment-lookup";
 import { appendAudit } from "@/lib/audit";
 import { manilaDateKey, manilaDayRange, nextPunchKind, round2 } from "@/lib/attendance";
 import { sha256Hex, verifySecret } from "@/lib/auth/crypto";
 import { clearThrottle, getLockedUntil, recordFailure } from "@/lib/auth/throttle";
 import { db } from "@/lib/db";
-import { attendancePunches, devices, projectAssignments, projects, users } from "@/lib/db/schema";
+import { attendancePunches, devices, projects, users } from "@/lib/db/schema";
 import { haversineMeters } from "@/lib/geo";
 import { normalizePhone } from "@/lib/validation";
 
@@ -122,20 +123,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const day = manilaDateKey(at);
-  const [assignment] = await db
-    .select({ id: projectAssignments.id })
-    .from(projectAssignments)
-    .where(
-      and(
-        eq(projectAssignments.projectId, site.id),
-        eq(projectAssignments.workerId, workerId),
-        lte(projectAssignments.startDate, day),
-        or(isNull(projectAssignments.endDate), gte(projectAssignments.endDate, day)),
-        isNull(projectAssignments.deletedAt),
-      ),
-    )
-    .limit(1);
-  if (!assignment) return fail(403, `You are not assigned to ${site.name} on that date.`);
+  const assignedProjectId = await resolveWorkerProject(db, workerId, day);
+  if (assignedProjectId !== site.id) return fail(403, `You are not assigned to ${site.name} on that date.`);
 
   const distanceM = round2(haversineMeters(body.latitude, body.longitude, site.latitude, site.longitude));
   if (distanceM > site.geofenceRadiusM) {

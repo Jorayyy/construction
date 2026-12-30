@@ -195,6 +195,35 @@ export const assignmentDeleteSchema = z.object({
   assignmentId: z.uuid("Invalid assignment."),
 });
 
+export const groupCreateSchema = z.object({
+  name: nameField("Group name"),
+});
+
+export const workerGroupSetSchema = z.object({
+  workerId: z.uuid("Pick a worker."),
+  groupId: z.union([z.uuid("Invalid group."), z.literal("")]),
+  effectiveDate: dateField("Effective date"),
+});
+
+export const groupScheduleSetSchema = z
+  .object({
+    groupId: z.uuid("Pick a group."),
+    projectId: z.uuid("Pick a project."),
+    startDate: dateField("Start date"),
+    endDate: z.union([dateField("End date"), z.literal("")]).transform((v) => (v === "" ? null : v)),
+  })
+  .refine((v) => v.endDate === null || v.endDate >= v.startDate, {
+    message: "End date cannot be before start date.",
+  })
+  .refine((v) => v.endDate === null || (Date.parse(v.endDate) - Date.parse(v.startDate)) / 86400000 <= 366, {
+    message: "Keep a schedule range to 366 days or less.",
+  });
+
+export const groupScheduleClearSchema = z.object({
+  groupId: z.uuid("Invalid group."),
+  workDate: dateField("Work date"),
+});
+
 export const payComponentCreateSchema = z.object({
   projectId: z.uuid("Invalid project."),
   name: z.string().trim().min(2, "Name needs at least 2 characters.").max(60, "Name is too long."),

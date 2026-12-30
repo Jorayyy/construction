@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import {
   attendancePunches,
   attendanceReviews,
+  groupMembers,
+  groupSchedules,
   payComponents,
   projectAssignments,
   projects,
@@ -13,9 +15,9 @@ import {
   workers,
 } from "@/lib/db/schema";
 import type { PayComponentLike } from "@/lib/payroll";
+import { resolvedProjectOn } from "@/lib/schedule-resolution";
 import { computeScheduleDay, scheduleLabel, type WorkSchedule } from "@/lib/schedule";
 import {
-  assignedProjectOn,
   computeWeeklySheetRow,
   computeWeeklySheetTotals,
   weekEndOf,
@@ -40,7 +42,17 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
   const { start } = manilaDayRange(weekStart);
   const { end } = manilaDayRange(addDays(weekStart, 7));
 
-  const [punches, reviews, workerRows, projectRows, componentRows, entryRows, assignmentRows] = await Promise.all([
+  const [
+    punches,
+    reviews,
+    workerRows,
+    projectRows,
+    componentRows,
+    entryRows,
+    assignmentRows,
+    membershipRows,
+    scheduleRows,
+  ] = await Promise.all([
     db
       .select({
         workerId: attendancePunches.workerId,
@@ -115,6 +127,28 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
           or(isNull(projectAssignments.endDate), gte(projectAssignments.endDate, weekStart)),
         ),
       ),
+    db
+      .select({
+        groupId: groupMembers.groupId,
+        workerId: groupMembers.workerId,
+        startDate: groupMembers.startDate,
+        endDate: groupMembers.endDate,
+      })
+      .from(groupMembers)
+      .where(
+        and(
+          lte(groupMembers.startDate, weekEnd),
+          or(isNull(groupMembers.endDate), gte(groupMembers.endDate, weekStart)),
+        ),
+      ),
+    db
+      .select({
+        groupId: groupSchedules.groupId,
+        workDate: groupSchedules.workDate,
+        projectId: groupSchedules.projectId,
+      })
+      .from(groupSchedules)
+      .where(and(gte(groupSchedules.workDate, weekStart), lte(groupSchedules.workDate, weekEnd))),
   ]);
 
   const latestReview = new Map<string, "approved" | "flagged">();
@@ -157,7 +191,14 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
   }[] = [];
   for (const slot of punchesBySlot.values()) {
     if (latestReview.get(`${slot.workerId}:${slot.projectId}:${slot.day}`) !== "approved") continue;
-    if (assignedProjectOn(assignmentsByWorker.get(slot.workerId) ?? [], slot.day) !== slot.projectId) continue;
+    const assigned = resolvedProjectOn({
+      workerId: slot.workerId,
+      day: slot.day,
+      memberships: membershipRows,
+      schedules: scheduleRows,
+      assignments: assignmentsByWorker.get(slot.workerId) ?? [],
+    });
+    if (assigned !== slot.projectId) continue;
     const summary = summarizeDay(slot.day, slot.punches);
     if (!summary || !summary.firstIn || !summary.lastOut || summary.hours <= 0) continue;
     approvedDays.push({
