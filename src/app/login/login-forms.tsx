@@ -5,7 +5,13 @@ import { staffLogin } from "@/lib/actions/auth";
 
 export function StaffLoginForm() {
   return (
-    <ActionForm action={staffLogin} submitLabel="Sign in" pendingLabel="Checking..." className="flex flex-col gap-4">
+    <ActionForm
+      action={staffLogin}
+      submitLabel="Sign in"
+      pendingLabel="Checking..."
+      className="flex flex-col gap-4"
+      submitClassName="btn btn-primary w-full"
+    >
       <div>
         <label htmlFor="staff-email" className="field-label">
           Work email
@@ -15,6 +21,8 @@ export function StaffLoginForm() {
           name="email"
           type="email"
           autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
           required
           className="field-input"
           placeholder="name@company.ph"
