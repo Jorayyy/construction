@@ -18,6 +18,9 @@ export function ScheduleFields({
   legend: string;
   hint: string;
 }) {
+  const field = (name: string) =>
+    namePrefix === "override" ? `override${name[0].toUpperCase()}${name.slice(1)}` : name;
+
   return (
     <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
       <legend className="px-1 text-sm font-semibold">{legend}</legend>
@@ -28,7 +31,7 @@ export function ScheduleFields({
           </label>
           <input
             id={`${idPrefix}-shift-start`}
-            name={`${namePrefix}ShiftStart`}
+            name={field("shiftStart")}
             type="time"
             defaultValue={defaults?.shiftStart ?? ""}
             className="field-input font-mono"
@@ -40,7 +43,7 @@ export function ScheduleFields({
           </label>
           <input
             id={`${idPrefix}-shift-end`}
-            name={`${namePrefix}ShiftEnd`}
+            name={field("shiftEnd")}
             type="time"
             defaultValue={defaults?.shiftEnd ?? ""}
             className="field-input font-mono"
@@ -52,7 +55,7 @@ export function ScheduleFields({
           </label>
           <input
             id={`${idPrefix}-break-start`}
-            name={`${namePrefix}BreakStart`}
+            name={field("breakStart")}
             type="time"
             defaultValue={defaults?.breakStart ?? ""}
             className="field-input font-mono"
@@ -64,7 +67,7 @@ export function ScheduleFields({
           </label>
           <input
             id={`${idPrefix}-break-end`}
-            name={`${namePrefix}BreakEnd`}
+            name={field("breakEnd")}
             type="time"
             defaultValue={defaults?.breakEnd ?? ""}
             className="field-input font-mono"
