@@ -347,6 +347,9 @@ export default async function WeeklyPayrollSheetPage({
         <Link href="/app/payroll/weekly" className="btn">
           This week
         </Link>
+        <Link href="/app/attendance" className="btn">
+          Attendance calendar
+        </Link>
         <WeeklyPrintModal
           weekLabel={weekLabel(data.weekStart)}
           rows={data.rows.map((row) => ({
