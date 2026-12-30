@@ -16,10 +16,18 @@ export default async function LoginPage() {
     <main className="flex min-h-dvh items-center justify-center bg-paper px-5 py-10">
       <div className="w-full max-w-[26rem]">
         <header className="mb-6 flex items-center justify-center gap-3">
-          <Image src="/logo.svg" alt="" width={44} height={44} priority unoptimized />
-          <p className="font-display text-base font-semibold leading-tight text-ink">
+          <Image
+            src="/873e47cd-f21f-4a6d-b63d-39d658bd140a.jpg"
+            alt=""
+            width={44}
+            height={44}
+            priority
+            unoptimized
+            className="rounded-lg"
+          />
+          <p className="font-display text-base font-semibold leading-tight text-danger">
             Cebu Megastress
-            <span className="block text-xs font-normal text-ink-soft">Post-Tensioning, Inc.</span>
+            <span className="block text-xs font-normal">Post-Tensioning, Inc.</span>
           </p>
         </header>
 
