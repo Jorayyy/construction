@@ -102,7 +102,7 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
               Print preview
             </h2>
             <p className="mt-1 text-xs text-ink-soft">
-              {weekLabel} · {rows.length} worker{rows.length === 1 ? "" : "s"} · uses the values currently entered on the
+              {weekLabel} · {rows.length} crew member{rows.length === 1 ? "" : "s"} · uses the values currently entered on the
               sheet
             </p>
           </div>
@@ -142,7 +142,7 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Worker</th>
+                  <th>Crew member</th>
                   <th>Projects</th>
                   <th>Days</th>
                   <th>Basic pay</th>

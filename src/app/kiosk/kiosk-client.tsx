@@ -292,7 +292,7 @@ export function KioskClient() {
                 <p className="font-mono text-xs uppercase tracking-[0.12em] text-ok">
                   {punchKindLabel(result.kind)}
                 </p>
-                <p className="mt-1 font-display text-3xl font-semibold">{result.workerName || "Worker"}</p>
+                <p className="mt-1 font-display text-3xl font-semibold">{result.workerName || "Crew member"}</p>
                 <p className="mt-1 font-mono text-sm text-ink-soft">{result.projectName}</p>
                 <p className="mt-2 font-mono text-sm">
                   {new Intl.DateTimeFormat("en-PH", {

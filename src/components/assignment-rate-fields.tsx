@@ -18,7 +18,7 @@ export function AssignmentRateFields({
     <>
       <div>
         <label htmlFor="assign-worker" className="field-label">
-          Worker
+          Crew member
         </label>
         <select
           id="assign-worker"
@@ -34,7 +34,7 @@ export function AssignmentRateFields({
           }}
         >
           <option value="" disabled>
-            Pick a worker
+            Pick a crew member
           </option>
           {workers.map((w) => (
             <option key={w.id} value={w.id}>
@@ -67,7 +67,7 @@ export function AssignmentRateFields({
         </div>
       </div>
       <span className="field-help">
-        Prefilled from the worker&apos;s base daily rate. Change it for this project if needed.
+        Prefilled from the crew member&apos;s base daily rate. Change it for this project if needed.
       </span>
       <ScheduleFields
         idPrefix="assign"

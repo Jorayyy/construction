@@ -29,9 +29,9 @@ function pgError(error: unknown): { code?: string; constraint?: string } | null 
 const UNIQUE_MESSAGES: Record<string, string> = {
   users_phone_unique: "That phone number is already registered.",
   users_email_unique: "That email is already registered.",
-  workers_worker_code_unique: "That worker code is already taken.",
+  workers_worker_code_unique: "That crew member code is already taken.",
   projects_code_unique: "That project code is already taken.",
-  assignments_open_unique: "This worker already has an open assignment on this project.",
+  assignments_open_unique: "This crew member already has an open assignment on this project.",
   pay_components_project_name_unique: "A line item with that name already exists on this project.",
   payroll_runs_project_period_unique: "A payroll run already exists for this project and period.",
   groups_name_unique: "A crew with that name already exists.",

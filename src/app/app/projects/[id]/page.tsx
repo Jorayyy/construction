@@ -337,7 +337,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             </div>
 
             {openAssignments.length === 0 ? (
-              <p className="px-4 py-4 text-sm text-ink-soft">No worker assigned yet.</p>
+              <p className="px-4 py-4 text-sm text-ink-soft">No crew member assigned yet.</p>
             ) : (
               <ul className="divide-y divide-line">
                 {openAssignments.map((a) => (
@@ -373,7 +373,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                               action={endAssignment}
                               submitLabel="End assignment"
                               pendingLabel="Ending..."
-                              confirmText="End this assignment? The worker stays in the records with the end date you set."
+                              confirmText="End this assignment? The crew member stays in the records with the end date you set."
                               submitClassName="btn px-3"
                               className="flex flex-wrap items-end gap-2"
                             >
@@ -405,7 +405,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             {canWrite ? (
               <details className="group border-t border-line">
                 <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
-                  Assign worker
+                  Assign crew member
                   <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Open</span>
                   <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
                 </summary>
@@ -414,14 +414,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     <p className="text-sm text-ink-soft">Reactivate the project before adding assignments.</p>
                   ) : eligibleWorkers.length === 0 ? (
                     <p className="text-sm text-ink-soft">
-                      No active worker is available.{" "}
+                      No active crew member is available.{" "}
                       <Link href="/app/workers" className="font-semibold text-accent-dark underline">
-                        Add or reactivate a worker
+                        Add or reactivate a crew member
                       </Link>
                       .
                     </p>
                   ) : (
-                    <ActionForm action={createAssignment} submitLabel="Assign worker" pendingLabel="Assigning..." className="flex flex-col gap-3">
+                    <ActionForm action={createAssignment} submitLabel="Assign crew member" pendingLabel="Assigning..." className="flex flex-col gap-3">
                       <input type="hidden" name="projectId" value={project.id} />
                       <AssignmentRateFields
                         defaultStartDate={today}

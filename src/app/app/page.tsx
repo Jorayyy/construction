@@ -229,7 +229,7 @@ export default async function DashboardPage() {
     {
       label: "Pending reviews today",
       count: todayPending,
-      detail: "Worker days waiting for approval or a flag.",
+      detail: "Days waiting for approval or a flag.",
       href: todayHref,
       tone: todayPending > 0 ? "warn" : "ok",
     },
@@ -248,9 +248,9 @@ export default async function DashboardPage() {
       tone: missingSchedules > 0 ? "warn" : "ok",
     },
     {
-      label: "Unassigned active workers",
+      label: "Unassigned active crew members",
       count: unassignedWorkers,
-      detail: "Active workers with no open project assignment.",
+      detail: "Active crew members with no open project assignment.",
       href: "/app/workers",
       tone: unassignedWorkers > 0 ? "warn" : "ok",
     },
@@ -289,9 +289,9 @@ export default async function DashboardPage() {
       step: "2",
       title: "Crew",
       metric: activeWorkers,
-      unit: "active worker",
+      unit: "active crew member",
       detail: `${openAssignments} open assignment${openAssignments === 1 ? "" : "s"}, ${unassignedWorkers} unassigned`,
-      cta: "Manage workers",
+      cta: "Manage crew",
       href: "/app/workers",
       tone: unassignedWorkers > 0 ? "warn" : "ok",
     },
@@ -299,7 +299,7 @@ export default async function DashboardPage() {
       step: "3",
       title: "Today on site",
       metric: todayWorkers,
-      unit: "worker",
+      unit: "crew member",
       detail: `${todayPunches} punch${todayPunches === 1 ? "" : "es"}, ${openShifts} open shift${openShifts === 1 ? "" : "s"}`,
       cta: "Open today",
       href: todayHref,
@@ -328,7 +328,7 @@ export default async function DashboardPage() {
   ];
 
   const portfolio = [
-    { label: "Active workers", value: activeWorkers },
+    { label: "Active crew members", value: activeWorkers },
     { label: "Active projects", value: activeProjects },
     { label: "Open assignments", value: openAssignments },
     { label: "Paired kiosks", value: pairedProjects.size },
@@ -372,11 +372,11 @@ export default async function DashboardPage() {
             </li>
             <li>
               <Link href="/app/workers" className="font-semibold text-accent-dark underline">
-                Add workers
+                Add crew members
               </Link>{" "}
               with their mobile number, trade, and 6-digit PIN.
             </li>
-            <li>Open a project to assign workers, set daily rates, define payroll line items, and pair a kiosk tablet.</li>
+            <li>Open a project to assign crew members, set daily rates, define payroll line items, and pair a kiosk tablet.</li>
             <li>
               Crew punch on the paired kiosk tablet. Review{" "}
               <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
@@ -405,7 +405,7 @@ export default async function DashboardPage() {
                     {todayWorkers}
                   </span>
                   <span className="text-[15px] text-white/85">
-                    worker{todayWorkers === 1 ? "" : "s"} punched in today
+                    crew member{todayWorkers === 1 ? "" : "s"} punched in today
                   </span>
                 </p>
                 <p className="mt-3 text-sm text-white/65">
@@ -550,7 +550,7 @@ export default async function DashboardPage() {
                 </div>
                 {recent.length === 0 ? (
                   <p className="px-4 py-5 text-[15px] text-ink-soft">
-                    No changes recorded yet. Adding a worker or project writes the first ledger entry.
+                    No changes recorded yet. Adding a crew member or project writes the first ledger entry.
                   </p>
                 ) : (
                   <ul className="divide-y divide-line">
@@ -575,7 +575,7 @@ export default async function DashboardPage() {
                 <p className="mt-1 text-[15px] text-ink-soft">
                   Open{" "}
                   <Link href="/app/workers" className="font-semibold text-accent-dark underline">
-                    Workers
+                    Crew
                   </Link>
                   ,{" "}
                   <Link href="/app/projects" className="font-semibold text-accent-dark underline">

@@ -220,8 +220,8 @@ export async function createAssignment(_prev: ActionResult | null, formData: For
         .innerJoin(users, eq(users.id, workers.userId))
         .where(and(eq(workers.userId, input.workerId), isNull(workers.deletedAt)))
         .limit(1);
-      if (!worker) throw new ActionError("Worker not found.");
-      if (worker.status !== "active") throw new ActionError("Inactive workers cannot be assigned.");
+      if (!worker) throw new ActionError("Crew member not found.");
+      if (worker.status !== "active") throw new ActionError("Inactive crew members cannot be assigned.");
 
       const [assignment] = await tx
         .insert(projectAssignments)
@@ -258,7 +258,7 @@ export async function createAssignment(_prev: ActionResult | null, formData: For
 
     revalidateProject(input.projectId);
     revalidatePath(`/app/workers/${input.workerId}`);
-    return { ok: true, message: "Worker assigned to project." };
+    return { ok: true, message: "Crew member assigned to project." };
   });
 }
 

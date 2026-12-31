@@ -87,7 +87,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
 
       <section aria-label="Payroll totals" className="grid gap-px border border-line bg-line sm:grid-cols-4">
         <div className="bg-surface px-4 py-4">
-          <p className="font-mono text-xs text-ink-soft">WORKERS</p>
+          <p className="font-mono text-xs text-ink-soft">CREW MEMBERS</p>
           <p className="mt-1 font-display text-3xl font-semibold">{items.length}</p>
         </div>
         <div className="bg-surface px-4 py-4">
@@ -112,7 +112,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
           <div className="mt-3 flex flex-col gap-3">
             <p className="text-sm text-ink-soft">
               Draft items were computed from attendance on the dates above. Recalculate after adding or fixing punches.
-              Locking freezes the figures and shares payslips with workers; only the owner can lock.
+              Locking freezes the figures and shares payslips with crew members; only the owner can lock.
             </p>
             <div className="flex flex-wrap items-start gap-3">
               {canWrite ? (
@@ -143,7 +143,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
                   submitLabel="Lock payroll"
                   pendingLabel="Locking..."
                   submitClassName="btn btn-primary"
-                  confirmText="Lock this payroll? Items become permanent and workers will see their payslips."
+                  confirmText="Lock this payroll? Items become permanent and crew members will see their payslips."
                 >
                   <input type="hidden" name="runId" value={run.id} />
                 </ActionForm>
@@ -155,7 +155,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
         ) : run.status === "locked" ? (
           <div className="mt-3 flex flex-col gap-3">
             <p className="text-sm text-ink-soft">
-              This run is locked and can no longer be recalculated. Workers can see their payslips.
+              This run is locked and can no longer be recalculated. Crew members can see their payslips.
             </p>
             {canLock ? (
               <ActionForm
@@ -190,7 +190,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
         </div>
         {items.length === 0 ? (
           <p className="px-4 py-5 text-[15px] text-ink-soft">
-            No workers had assignments overlapping this period. Assign workers on the project page, then recalculate.
+            No crew members had assignments overlapping this period. Assign crew members on the project page, then recalculate.
           </p>
         ) : (
           <ul className="divide-y divide-line">

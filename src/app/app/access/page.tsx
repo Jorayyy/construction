@@ -32,7 +32,7 @@ export default async function AccessPage() {
       <header>
         <h1 className="font-display text-3xl font-semibold">Access</h1>
         <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
-          Staff accounts for this site office. Only an owner can open this page. Workers are managed on the Workers
+          Staff accounts for this site office. Only an owner can open this page. Crew members are managed on the Crew
           page.
         </p>
       </header>

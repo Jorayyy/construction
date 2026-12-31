@@ -88,8 +88,8 @@ export default async function SchedulePage({
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight">Schedule</h1>
           <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
-            Assign each crew to a project per day. Workers in a crew follow their crew&apos;s scheduled project, and
-            days with no entry mean no project for that crew. Workers not in a crew use their project assignments.
+            Assign each crew to a project per day. Crew members in a crew follow their crew&apos;s scheduled project, and
+            days with no entry mean no project for that crew. Crew members not in a crew use their project assignments.
           </p>
         </div>
         <Link href="/app/workers?groups=1" className="btn">
@@ -205,7 +205,7 @@ export default async function SchedulePage({
               <p className="mt-4 text-[15px] text-ink-soft">
                 Create crews first on the{" "}
                 <Link href="/app/workers?groups=1" className="font-semibold text-accent-dark underline">
-                  Workers page
+                  Crew page
                 </Link>
                 .
               </p>

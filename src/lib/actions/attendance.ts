@@ -131,7 +131,7 @@ export async function createManualPunch(_prev: ActionResult | null, formData: Fo
         .innerJoin(users, eq(users.id, workers.userId))
         .where(and(eq(workers.userId, input.workerId), isNull(workers.deletedAt)))
         .limit(1);
-      if (!worker) throw new ActionError("Worker not found.");
+      if (!worker) throw new ActionError("Crew member not found.");
 
       const [project] = await tx
         .select({ id: projects.id })
@@ -142,7 +142,7 @@ export async function createManualPunch(_prev: ActionResult | null, formData: Fo
 
       const assignedProjectId = await resolveWorkerProject(tx, input.workerId, input.date);
       if (assignedProjectId !== input.projectId) {
-        throw new ActionError("That worker was not assigned to this project on that date.");
+        throw new ActionError("That crew member was not assigned to this project on that date.");
       }
 
       const [punch] = await tx
@@ -187,7 +187,7 @@ export async function reviewAttendanceDay(_prev: ActionResult | null, formData: 
 
     await db.transaction(async (tx) => {
       const [worker] = await tx.select({ id: workers.userId }).from(workers).where(eq(workers.userId, input.workerId)).limit(1);
-      if (!worker) throw new ActionError("Worker not found.");
+      if (!worker) throw new ActionError("Crew member not found.");
       const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, input.projectId)).limit(1);
       if (!project) throw new ActionError("Project not found.");
 

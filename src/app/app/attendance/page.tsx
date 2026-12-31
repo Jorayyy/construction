@@ -344,11 +344,11 @@ export default async function AttendancePage({
       <ActionForm action={createManualPunch} submitLabel="Record manual punch" pendingLabel="Recording..." className="flex flex-col gap-3">
         <div>
           <label htmlFor={`${idPrefix}-worker`} className="field-label">
-            Worker
+            Crew member
           </label>
           <select id={`${idPrefix}-worker`} name="workerId" required className="field-input" defaultValue="">
             <option value="" disabled>
-              Pick a worker
+              Pick a crew member
             </option>
             {workerOptions.map((w) => (
               <option key={w.id} value={w.id}>
@@ -459,14 +459,14 @@ export default async function AttendancePage({
         <section className="panel p-5">
           <h2 className="font-display text-xl font-semibold tracking-tight">Setup needed first</h2>
           <p className="mt-1 text-[15px] text-ink-soft">
-            Attendance needs at least one active project and one active worker.
+            Attendance needs at least one active project and one active crew member.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
             <Link href="/app/projects" className="btn">
               Manage projects
             </Link>
             <Link href="/app/workers" className="btn">
-              Manage workers
+              Manage crew
             </Link>
           </div>
         </section>
@@ -541,7 +541,7 @@ export default async function AttendancePage({
                 const isToday = dayKey === today;
                 const dayHref = href({ m: month, p: projectFilter, d: dayKey });
                 const label = counts
-                  ? `${formatDate(dayKey)}: ${counts.workers} worker${counts.workers === 1 ? "" : "s"}, ${counts.approved} approved, ${counts.pending} to review, ${counts.flagged} flagged${counts.missingSchedule > 0 ? ", missing shift times" : ""}`
+                  ? `${formatDate(dayKey)}: ${counts.workers} crew member${counts.workers === 1 ? "" : "s"}, ${counts.approved} approved, ${counts.pending} to review, ${counts.flagged} flagged${counts.missingSchedule > 0 ? ", missing shift times" : ""}`
                   : `${formatDate(dayKey)}: no punches`;
                 return (
                   <Link
@@ -556,7 +556,7 @@ export default async function AttendancePage({
                     {counts ? (
                       <>
                         <span className="text-xs font-semibold">
-                          {counts.workers} worker{counts.workers === 1 ? "" : "s"}
+                          {counts.workers} crew member{counts.workers === 1 ? "" : "s"}
                         </span>
                         <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] leading-tight">
                           {counts.approved > 0 ? <span className="text-ok">{counts.approved} approved</span> : null}
@@ -586,7 +586,7 @@ export default async function AttendancePage({
         >
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <span className="text-ink-soft">
-              {dayRows.length} worker-day{dayRows.length === 1 ? "" : "s"}
+              {dayRows.length} crew member{dayRows.length === 1 ? "" : "s"}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="size-2 rounded-full bg-ok" />

@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requirePageUser("dashboard.read");
   const items: NavItem[] = [
     { href: "/app", label: "Overview", short: "Home" },
-    ...(can(user.role, "workers.read") ? [{ href: "/app/workers", label: "Workers", short: "Roster" }] : []),
+    ...(can(user.role, "workers.read") ? [{ href: "/app/workers", label: "Crew", short: "Crew" }] : []),
     ...(can(user.role, "projects.read") ? [{ href: "/app/projects", label: "Projects", short: "Sites" }] : []),
     ...(can(user.role, "attendance.read") ? [{ href: "/app/schedule", label: "Schedule", short: "Sched" }] : []),
     ...(can(user.role, "attendance.read") ? [{ href: "/app/attendance", label: "Attendance", short: "Time" }] : []),

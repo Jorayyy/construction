@@ -97,17 +97,17 @@ export const workerCreateSchema = z.object({
   fullName: nameField("Full name"),
   phone: phoneField,
   pin: pinField,
-  workerCode: codeField("Worker code"),
+  workerCode: codeField("Crew member code"),
   baseRate: numberField("Base daily rate", { min: 0, max: 100000 }),
   trade: optionalText(100),
   dateHired: z.union([dateField("Date hired"), z.literal("")]).transform((v) => (v === "" ? null : v)),
 });
 
 export const workerUpdateSchema = z.object({
-  workerId: z.uuid("Invalid worker."),
+  workerId: z.uuid("Invalid crew member."),
   fullName: nameField("Full name"),
   phone: phoneField,
-  workerCode: codeField("Worker code"),
+  workerCode: codeField("Crew member code"),
   baseRate: numberField("Base daily rate", { min: 0, max: 100000 }),
   trade: optionalText(100),
   dateHired: z.union([dateField("Date hired"), z.literal("")]).transform((v) => (v === "" ? null : v)),
@@ -121,17 +121,17 @@ export const workerUpdateSchema = z.object({
 });
 
 export const workerPinSchema = z.object({
-  workerId: z.uuid("Invalid worker."),
+  workerId: z.uuid("Invalid crew member."),
   pin: pinField,
 });
 
 export const workerStatusSchema = z.object({
-  workerId: z.uuid("Invalid worker."),
+  workerId: z.uuid("Invalid crew member."),
   status: z.enum(["active", "inactive"]),
 });
 
 export const workerDeleteSchema = z.object({
-  workerId: z.uuid("Invalid worker."),
+  workerId: z.uuid("Invalid crew member."),
 });
 
 export const projectCreateSchema = z
@@ -165,7 +165,7 @@ export const projectDeleteSchema = z.object({
 export const assignmentCreateSchema = z
   .object({
     projectId: z.uuid("Invalid project."),
-    workerId: z.uuid("Pick a worker."),
+    workerId: z.uuid("Pick a crew member."),
     dailyRate: numberField("Daily rate", { min: 0, max: 100000 }),
     startDate: dateField("Start date"),
     overrideShiftStart: optionalTime,
@@ -204,7 +204,7 @@ export const groupDeleteSchema = z.object({
 });
 
 export const workerGroupSetSchema = z.object({
-  workerId: z.uuid("Pick a worker."),
+  workerId: z.uuid("Pick a crew member."),
   groupId: z.union([z.uuid("Invalid crew."), z.literal("")]),
   effectiveDate: dateField("Effective date"),
 });
@@ -268,7 +268,7 @@ export const deviceRevokeSchema = z.object({
 });
 
 export const manualPunchSchema = z.object({
-  workerId: z.uuid("Pick a worker."),
+  workerId: z.uuid("Pick a crew member."),
   projectId: z.uuid("Pick a project."),
   kind: z.enum(["clock_in", "clock_out"]),
   date: dateField("Work date"),
@@ -278,7 +278,7 @@ export const manualPunchSchema = z.object({
 
 export const attendanceReviewSchema = z
   .object({
-    workerId: z.uuid("Invalid worker."),
+    workerId: z.uuid("Invalid crew member."),
     projectId: z.uuid("Invalid project."),
     workDate: dateField("Work date"),
     status: z.enum(["approved", "flagged"]),
@@ -336,5 +336,5 @@ export const ROLE_LABELS: Record<string, string> = {
   owner: "Owner",
   engineer: "Engineer / Supervisor",
   timekeeper: "Timekeeper",
-  worker: "Worker",
+  worker: "Crew member",
 };

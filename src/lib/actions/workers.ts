@@ -51,7 +51,7 @@ export async function createWorker(_prev: ActionResult | null, formData: FormDat
 
     revalidatePath("/app/workers");
     revalidatePath("/app");
-    return { ok: true, message: `Worker ${input.fullName} added.` };
+    return { ok: true, message: `Crew member ${input.fullName} added.` };
   });
 }
 
@@ -77,7 +77,7 @@ export async function updateWorker(_prev: ActionResult | null, formData: FormDat
         .innerJoin(users, eq(users.id, workers.userId))
         .where(eq(workers.userId, input.workerId))
         .limit(1);
-      if (!current) throw new ActionError("Worker not found.");
+      if (!current) throw new ActionError("Crew member not found.");
 
       const next = {
         fullName: input.fullName,
@@ -126,7 +126,7 @@ export async function updateWorker(_prev: ActionResult | null, formData: FormDat
 
     revalidatePath("/app/workers");
     revalidatePath(`/app/workers/${input.workerId}`);
-    return { ok: true, message: "Worker record updated." };
+    return { ok: true, message: "Crew member record updated." };
   });
 }
 
@@ -142,7 +142,7 @@ export async function resetWorkerPin(_prev: ActionResult | null, formData: FormD
         .from(users)
         .where(and(eq(users.id, input.workerId), eq(users.role, "worker")))
         .limit(1);
-      if (!target) throw new ActionError("Worker not found.");
+      if (!target) throw new ActionError("Crew member not found.");
       await tx.update(users).set({ pinHash, updatedAt: new Date() }).where(eq(users.id, input.workerId));
       await tx
         .update(sessions)
@@ -175,7 +175,7 @@ export async function setWorkerStatus(_prev: ActionResult | null, formData: Form
         .from(users)
         .where(and(eq(users.id, input.workerId), eq(users.role, "worker")))
         .limit(1);
-      if (!target) throw new ActionError("Worker not found.");
+      if (!target) throw new ActionError("Crew member not found.");
       await tx.update(workers).set({ status: input.status }).where(eq(workers.userId, input.workerId));
       await tx.update(users).set({ isActive, updatedAt: new Date() }).where(eq(users.id, input.workerId));
       if (!isActive) {
@@ -197,7 +197,7 @@ export async function setWorkerStatus(_prev: ActionResult | null, formData: Form
     revalidatePath("/app/workers");
     revalidatePath(`/app/workers/${input.workerId}`);
     revalidatePath("/app");
-    return { ok: true, message: isActive ? "Worker reactivated." : "Worker deactivated." };
+    return { ok: true, message: isActive ? "Crew member reactivated." : "Crew member deactivated." };
   });
 }
 
@@ -213,9 +213,9 @@ export async function deleteWorker(_prev: ActionResult | null, formData: FormDat
         .innerJoin(users, eq(users.id, workers.userId))
         .where(and(eq(workers.userId, input.workerId), isNull(workers.deletedAt)))
         .limit(1);
-      if (!target) throw new ActionError("Worker not found.");
+      if (!target) throw new ActionError("Crew member not found.");
       if (target.status !== "inactive") {
-        throw new ActionError("Deactivate this worker first, then delete them.");
+        throw new ActionError("Deactivate this crew member first, then delete them.");
       }
 
       await tx.update(workers).set({ deletedAt: new Date() }).where(eq(workers.userId, target.id));
@@ -236,6 +236,6 @@ export async function deleteWorker(_prev: ActionResult | null, formData: FormDat
 
     revalidatePath("/app/workers");
     revalidatePath("/app");
-    return { ok: true, message: "Worker removed from the roster. Records stay intact." };
+    return { ok: true, message: "Crew member removed from the roster. Records stay intact." };
   });
 }

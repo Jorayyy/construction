@@ -243,7 +243,7 @@ export default async function ProjectsPage({
                   className="field-input font-mono"
                   autoComplete="off"
                 />
-                <span className="field-help">Added to the worker&apos;s base rate on the weekly payroll sheet. Use 0 for offsite, 100 for onsite.</span>
+                <span className="field-help">Added to the crew member&apos;s base rate on the weekly payroll sheet. Use 0 for offsite, 100 for onsite.</span>
               </div>
               <ScheduleFields
                 idPrefix="project"

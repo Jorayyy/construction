@@ -104,7 +104,7 @@ export async function setWorkerGroup(_prev: ActionResult | null, formData: FormD
         .from(workers)
         .where(and(eq(workers.userId, input.workerId), isNull(workers.deletedAt)))
         .limit(1);
-      if (!worker) throw new ActionError("Worker not found.");
+      if (!worker) throw new ActionError("Crew member not found.");
 
       if (input.groupId) {
         const [group] = await tx
@@ -161,7 +161,7 @@ export async function setWorkerGroup(_prev: ActionResult | null, formData: FormD
     });
 
     revalidateGroups();
-    return { ok: true, message: input.groupId ? "Worker crew updated." : "Worker removed from crew." };
+    return { ok: true, message: input.groupId ? "Crew member crew updated." : "Crew member removed from crew." };
   });
 }
 

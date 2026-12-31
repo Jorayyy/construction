@@ -252,7 +252,7 @@ function TotalsStrip({ data }: { data: WeeklySheetData }) {
       className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 text-sm sm:grid-cols-3 xl:grid-cols-6"
     >
       <div>
-        <p className="text-xs text-ink-soft">Workers</p>
+        <p className="text-xs text-ink-soft">Crew members</p>
         <p className="font-display text-lg font-semibold tabular-nums">{data.rows.length}</p>
       </div>
       <div>
@@ -404,7 +404,7 @@ export default async function WeeklyPayrollSheetPage({
           <h2 className="font-display text-2xl font-semibold tracking-tight">Weekly payroll preview</h2>
           <p className="mt-0.5 text-sm text-ink-soft">{weekLabel(data.weekStart)}</p>
           <p className="mt-1 text-xs text-ink-soft print:hidden">
-            {data.rows.length} worker{data.rows.length === 1 ? "" : "s"} with approved attendance. Recalculated live from
+            {data.rows.length} crew member{data.rows.length === 1 ? "" : "s"} with approved attendance. Recalculated live from
             current records.
           </p>
         </div>

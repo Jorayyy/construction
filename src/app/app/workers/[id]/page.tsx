@@ -17,14 +17,14 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  if (!UUID_RE.test(id)) return { title: "Worker" };
+  if (!UUID_RE.test(id)) return { title: "Crew member" };
   const [row] = await db
     .select({ fullName: users.fullName })
     .from(workers)
     .innerJoin(users, eq(users.id, workers.userId))
     .where(and(eq(workers.userId, id), isNull(workers.deletedAt)))
     .limit(1);
-  return { title: row?.fullName ?? "Worker" };
+  return { title: row?.fullName ?? "Crew member" };
 }
 
 export default async function WorkerDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -79,7 +79,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
     <div className="flex flex-col gap-6">
       <div>
         <Link href="/app/workers" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
-          Back to workers
+          Back to crew
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="font-display text-3xl font-semibold">{worker.fullName}</h1>
@@ -97,7 +97,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
           {canWrite ? (
             <section aria-labelledby="profile-heading" className="panel p-5">
               <h2 id="profile-heading" className="font-display text-xl font-semibold">
-                Worker record
+                Crew member record
               </h2>
               <p className="mt-1 mb-4 text-sm text-ink-soft">
                 Edits are kept in the ledger with the old and new values.
@@ -119,7 +119,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                   </div>
                   <div>
                     <label htmlFor="edit-code" className="field-label">
-                      Worker code
+                      Crew member code
                     </label>
                     <input id="edit-code" name="workerCode" defaultValue={worker.workerCode} required className="field-input" />
                   </div>
@@ -193,7 +193,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
           ) : (
             <section aria-labelledby="profile-heading" className="panel p-5">
               <h2 id="profile-heading" className="font-display text-xl font-semibold">
-                Worker record
+                Crew member record
               </h2>
               <dl className="mt-4 grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-2">
                 <div>
@@ -220,7 +220,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                   </dd>
                 </div>
               </dl>
-              <p className="mt-4 text-sm text-ink-soft">Only an owner or engineer can edit worker records.</p>
+              <p className="mt-4 text-sm text-ink-soft">Only an owner or engineer can edit crew member records.</p>
             </section>
           )}
 
@@ -256,11 +256,11 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
               <div className="mt-6 border-t border-line pt-4">
                 <ActionForm
                   action={setWorkerStatus}
-                  submitLabel={worker.status === "active" ? "Deactivate worker" : "Reactivate worker"}
+                  submitLabel={worker.status === "active" ? "Deactivate crew member" : "Reactivate crew member"}
                   pendingLabel="Updating..."
                   confirmText={
                     worker.status === "active"
-                      ? "Deactivate this worker? They cannot punch, view payslips, or be assigned to projects."
+                      ? "Deactivate this crew member? They cannot punch, view payslips, or be assigned to projects."
                       : undefined
                   }
                   submitClassName={worker.status === "active" ? "btn btn-danger" : "btn btn-ink"}
@@ -271,15 +271,15 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                 <div className="mt-4 border-t border-line pt-4">
                   <ActionForm
                     action={deleteWorker}
-                    submitLabel="Delete worker"
+                    submitLabel="Delete crew member"
                     pendingLabel="Deleting..."
                     submitClassName="btn btn-danger"
-                    confirmText="Delete this inactive worker? They are removed from the roster while attendance and payroll history stay intact."
+                    confirmText="Delete this inactive crew member? They are removed from the roster while attendance and payroll history stay intact."
                   >
                     <input type="hidden" name="workerId" value={worker.id} />
                   </ActionForm>
                   <p className="mt-2 text-sm text-ink-soft">
-                    Deactivate a worker first, then delete. Deleting removes them from the roster while keeping records.
+                    Deactivate a crew member first, then delete. Deleting removes them from the roster while keeping records.
                   </p>
                 </div>
               </div>
@@ -293,7 +293,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
               <h2 id="assignments-heading" className="font-display text-xl font-semibold">
                 Project assignments
               </h2>
-              <p className="mt-1 text-sm text-ink-soft">Open assignments are the worker&apos;s current site until ended.</p>
+              <p className="mt-1 text-sm text-ink-soft">Open assignments are the crew member&apos;s current site until ended.</p>
             </div>
             {openAssignments.length === 0 ? (
               <p className="px-4 py-5 text-[15px] text-ink-soft">

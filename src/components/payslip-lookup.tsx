@@ -23,7 +23,7 @@ export function PayslipLookup() {
           Find your payslips
         </h2>
         <p className="mt-1 mb-4 text-sm text-ink-soft">
-          Use the full name on your worker record and your 6-digit PIN. Only locked and paid payslips are shown.
+          Use the full name on your crew member record and your 6-digit PIN. Only locked and paid payslips are shown.
         </p>
         <form ref={formRef} action={formAction} className="flex flex-col gap-4">
           <div>

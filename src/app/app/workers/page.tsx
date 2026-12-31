@@ -11,7 +11,7 @@ import { groupMembers, groups, projectAssignments, projects, users, workers } fr
 import { can } from "@/lib/rbac";
 import { todayManila } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Workers" };
+export const metadata: Metadata = { title: "Crew" };
 export const instant = false;
 
 export default async function WorkersPage({
@@ -92,10 +92,10 @@ export default async function WorkersPage({
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Workers</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight">Crew</h1>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <p className="text-sm text-ink-soft">
-              {activeCount} active of {rows.length} worker{rows.length === 1 ? "" : "s"}
+              {activeCount} active of {rows.length} crew member{rows.length === 1 ? "" : "s"}
             </p>
             {inactiveCount > 0 ? (
               <Link
@@ -111,7 +111,7 @@ export default async function WorkersPage({
           <GroupModal
             triggerLabel="Manage crews"
             title="Crews"
-            description="Crews that the Schedule calendar sends to projects. Swapping a worker to another crew takes effect from the chosen date; earlier days keep the previous crew."
+            description="Crews that the Schedule calendar sends to projects. Swapping a crew member to another crew takes effect from the chosen date; earlier days keep the previous crew."
             autoOpen={openGroups}
             closeHref={openGroups ? "/app/workers" : undefined}
           >
@@ -200,11 +200,11 @@ export default async function WorkersPage({
                     >
                       <div>
                         <label htmlFor="group-worker" className="field-label">
-                          Worker
+                          Crew member
                         </label>
                         <select id="group-worker" name="workerId" required className="field-input" defaultValue="">
                           <option value="" disabled>
-                            Pick a worker
+                            Pick a crew member
                           </option>
                           {rows.map((worker) => (
                             <option key={worker.id} value={worker.id}>
@@ -240,7 +240,7 @@ export default async function WorkersPage({
                           className="field-input"
                         />
                         <span className="field-help">
-                          The worker joins the new crew from this date. Earlier dates keep the old crew.
+                          The crew member joins the new crew from this date. Earlier dates keep the old crew.
                         </span>
                       </div>
                     </ActionForm>
@@ -251,7 +251,7 @@ export default async function WorkersPage({
           </GroupModal>
           {canWrite ? (
             <a href="#add-worker" className="btn btn-primary">
-              Add worker
+              Add crew member
             </a>
           ) : null}
         </div>
@@ -260,24 +260,24 @@ export default async function WorkersPage({
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section aria-labelledby="roster-heading">
           <h2 id="roster-heading" className="sr-only">
-            Worker roster
+            Crew roster
           </h2>
           {visibleRows.length === 0 ? (
             <div className="panel p-5">
               {rows.length === 0 ? (
                 <>
-                  <p className="font-semibold">No workers on the roster yet.</p>
+                  <p className="font-semibold">No crew members on the roster yet.</p>
                   <p className="mt-1 text-[15px] text-ink-soft">
                     {canWrite
-                      ? "Use the Add worker form to register the first worker and set their 6-digit PIN."
-                      : "An owner or engineer adds workers. Their records will appear here."}
+                      ? "Use the Add crew member form to register the first crew member and set their 6-digit PIN."
+                      : "An owner or engineer adds crew members. Their records will appear here."}
                   </p>
                 </>
               ) : (
                 <>
-                  <p className="font-semibold">No active workers.</p>
+                  <p className="font-semibold">No active crew members.</p>
                   <p className="mt-1 text-[15px] text-ink-soft">
-                    Use &ldquo;Show inactive&rdquo; above to see deactivated workers.
+                    Use &ldquo;Show inactive&rdquo; above to see deactivated crew members.
                   </p>
                 </>
               )}
@@ -319,7 +319,7 @@ export default async function WorkersPage({
                           submitLabel="Delete"
                           pendingLabel="Deleting..."
                           submitClassName="btn btn-danger px-3"
-                          confirmText={`Delete inactive worker ${worker.workerCode} ${worker.fullName}? They are removed from the roster while attendance and payroll history stay intact.`}
+                          confirmText={`Delete inactive crew member ${worker.workerCode} ${worker.fullName}? They are removed from the roster while attendance and payroll history stay intact.`}
                         >
                           <input type="hidden" name="workerId" value={worker.id} />
                         </ActionForm>
@@ -335,12 +335,12 @@ export default async function WorkersPage({
         {canWrite ? (
           <section id="add-worker" aria-labelledby="add-worker-heading" className="panel scroll-mt-4 p-5">
             <h2 id="add-worker-heading" className="font-display text-xl font-semibold tracking-tight">
-              Add worker
+              Add crew member
             </h2>
             <p className="mt-1 mb-4 text-sm text-ink-soft">
-              The worker uses their mobile number and PIN at the site kiosk, and their name and PIN on the payslip page.
+              The crew member uses their mobile number and PIN at the site kiosk, and their name and PIN on the payslip page.
             </p>
-            <ActionForm action={createWorker} submitLabel="Add worker" pendingLabel="Adding..." className="flex flex-col gap-4">
+            <ActionForm action={createWorker} submitLabel="Add crew member" pendingLabel="Adding..." className="flex flex-col gap-4">
               <div>
                 <label htmlFor="worker-fullName" className="field-label">
                   Full name
@@ -365,7 +365,7 @@ export default async function WorkersPage({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="worker-code" className="field-label">
-                    Worker code
+                    Crew member code
                   </label>
                   <input
                     id="worker-code"
@@ -393,7 +393,7 @@ export default async function WorkersPage({
                     autoComplete="off"
                   />
                   <span className="field-help">
-                    The PIN works at the kiosk and on the payslip page. Details can be changed later on the worker page.
+                    The PIN works at the kiosk and on the payslip page. Details can be changed later on the crew member page.
                   </span>
                 </div>
               </div>

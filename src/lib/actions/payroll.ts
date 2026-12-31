@@ -65,7 +65,7 @@ export async function createPayrollRun(_prev: ActionResult | null, formData: For
     });
 
     revalidatePayroll(runId);
-    return { ok: true, message: `Draft payroll prepared for ${workerCount} worker${workerCount === 1 ? "" : "s"}.` };
+    return { ok: true, message: `Draft payroll prepared for ${workerCount} crew member${workerCount === 1 ? "" : "s"}.` };
   });
 }
 
@@ -98,7 +98,7 @@ export async function recalculatePayrollRun(_prev: ActionResult | null, formData
     });
 
     revalidatePayroll(input.runId);
-    return { ok: true, message: `Recalculated from current attendance: ${workerCount} worker${workerCount === 1 ? "" : "s"}.` };
+    return { ok: true, message: `Recalculated from current attendance: ${workerCount} crew member${workerCount === 1 ? "" : "s"}.` };
   });
 }
 
@@ -134,7 +134,7 @@ export async function lockPayrollRun(_prev: ActionResult | null, formData: FormD
     });
 
     revalidatePayroll(input.runId);
-    return { ok: true, message: "Payroll locked. Workers can now see their payslips." };
+    return { ok: true, message: "Payroll locked. Crew members can now see their payslips." };
   });
 }
 
@@ -219,7 +219,7 @@ export async function saveWeeklySheet(_prev: ActionResult | null, formData: Form
       else fields.ca = value;
       raw.set(match[2], fields);
     }
-    if (raw.size === 0) throw new ActionError("No worker rows to save.");
+    if (raw.size === 0) throw new ActionError("No crew member rows to save.");
 
     const entries = [...raw.entries()].map(([workerId, fields]) => ({
       workerId,
@@ -237,7 +237,7 @@ export async function saveWeeklySheet(_prev: ActionResult | null, formData: Form
         .from(workers)
         .where(inArray(workers.userId, entries.map((entry) => entry.workerId)));
       if (existing.length !== entries.length) {
-        throw new ActionError("One of the workers on this sheet no longer exists.");
+        throw new ActionError("One of the crew members on this sheet no longer exists.");
       }
 
       for (const entry of entries) {
@@ -289,7 +289,7 @@ export async function saveWeeklySheet(_prev: ActionResult | null, formData: Form
     revalidatePath("/app/payroll/weekly");
     return {
       ok: true,
-      message: `Saved adjustments for ${entries.length} worker${entries.length === 1 ? "" : "s"}.`,
+      message: `Saved adjustments for ${entries.length} crew member${entries.length === 1 ? "" : "s"}.`,
     };
   });
 }

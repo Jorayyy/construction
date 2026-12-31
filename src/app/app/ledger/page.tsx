@@ -121,7 +121,7 @@ export default async function LedgerPage({
         <div className="panel p-5">
           <p className="font-semibold">No ledger records yet.</p>
           <p className="mt-1 text-[15px] text-ink-soft">
-            Signing in, adding workers, editing projects, and changing rates all write entries here.
+            Signing in, adding crew members, editing projects, and changing rates all write entries here.
           </p>
         </div>
       ) : (
