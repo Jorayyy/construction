@@ -1,13 +1,14 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { ActionResult, formToObject, parseInput, runAction } from "@/lib/action";
 import { appendAudit } from "@/lib/audit";
 import { hashSecret } from "@/lib/auth/crypto";
 import { ActionError, authorize } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { sessions, users, workers } from "@/lib/db/schema";
+import { projectAssignments, projects, sessions, users, workers } from "@/lib/db/schema";
+import { todayManila } from "@/lib/format";
 import {
   workerCreateSchema,
   workerDeleteSchema,
@@ -16,13 +17,33 @@ import {
   workerUpdateSchema,
 } from "@/lib/validation";
 
+function projectIdsFrom(formData: FormData): string[] {
+  return formData.getAll("projectIds").filter((value): value is string => typeof value === "string");
+}
+
 export async function createWorker(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   return runAction(async () => {
     const actor = await authorize("workers.write");
-    const input = parseInput(workerCreateSchema, formToObject(formData));
+    const input = parseInput(workerCreateSchema, {
+      ...formToObject(formData),
+      projectIds: projectIdsFrom(formData),
+    });
     const pinHash = await hashSecret(input.pin);
+    let assignedProjectIds: string[] = [];
 
     await db.transaction(async (tx) => {
+      const selectedProjects =
+        input.projectIds.length > 0
+          ? await tx
+              .select({ id: projects.id })
+              .from(projects)
+              .where(and(inArray(projects.id, input.projectIds), eq(projects.status, "active"), isNull(projects.deletedAt)))
+          : [];
+      if (selectedProjects.length !== input.projectIds.length) {
+        throw new ActionError("One of the selected projects is not active.");
+      }
+      assignedProjectIds = selectedProjects.map((project) => project.id);
+
       const [user] = await tx
         .insert(users)
         .values({
@@ -37,6 +58,7 @@ export async function createWorker(_prev: ActionResult | null, formData: FormDat
         workerCode: input.workerCode,
         baseRate: input.baseRate.toFixed(2),
         trade: input.trade ?? "",
+        photo: input.photo,
         dateHired: input.dateHired,
       });
       await appendAudit(tx, {
@@ -45,12 +67,52 @@ export async function createWorker(_prev: ActionResult | null, formData: FormDat
         action: "worker.create",
         entityType: "worker",
         entityId: user.id,
-        detail: { workerCode: input.workerCode, fullName: input.fullName, phone: input.phone, baseRate: input.baseRate.toFixed(2) },
+        detail: {
+          workerCode: input.workerCode,
+          fullName: input.fullName,
+          phone: input.phone,
+          baseRate: input.baseRate.toFixed(2),
+          hasPhoto: Boolean(input.photo),
+          projectIds: assignedProjectIds,
+        },
       });
+
+      const startDate = todayManila();
+      for (const project of selectedProjects) {
+        const [assignment] = await tx
+          .insert(projectAssignments)
+          .values({
+            projectId: project.id,
+            workerId: user.id,
+            dailyRate: input.baseRate.toFixed(2),
+            startDate,
+            createdBy: actor.id,
+          })
+          .returning({ id: projectAssignments.id });
+        await appendAudit(tx, {
+          actorUserId: actor.id,
+          actorRole: actor.role,
+          action: "assignment.create",
+          entityType: "project_assignment",
+          entityId: assignment.id,
+          detail: {
+            projectId: project.id,
+            workerId: user.id,
+            dailyRate: input.baseRate.toFixed(2),
+            startDate,
+            source: "worker.create",
+          },
+        });
+      }
     });
 
     revalidatePath("/app/workers");
     revalidatePath("/app");
+    if (assignedProjectIds.length > 0) {
+      revalidatePath("/app/projects");
+      revalidatePath("/app/payroll/weekly");
+      for (const projectId of assignedProjectIds) revalidatePath(`/app/projects/${projectId}`);
+    }
     return { ok: true, message: `Crew member ${input.fullName} added.` };
   });
 }
@@ -58,7 +120,11 @@ export async function createWorker(_prev: ActionResult | null, formData: FormDat
 export async function updateWorker(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   return runAction(async () => {
     const actor = await authorize("workers.write");
-    const input = parseInput(workerUpdateSchema, formToObject(formData));
+    const input = parseInput(workerUpdateSchema, {
+      ...formToObject(formData),
+      projectIds: projectIdsFrom(formData),
+    });
+    const touchedProjectIds: string[] = [];
 
     await db.transaction(async (tx) => {
       const [current] = await tx
@@ -68,6 +134,7 @@ export async function updateWorker(_prev: ActionResult | null, formData: FormDat
           workerCode: workers.workerCode,
           baseRate: workers.baseRate,
           trade: workers.trade,
+          photo: workers.photo,
           dateHired: workers.dateHired,
           address: workers.address,
           emergencyContactName: workers.emergencyContactName,
@@ -79,12 +146,47 @@ export async function updateWorker(_prev: ActionResult | null, formData: FormDat
         .limit(1);
       if (!current) throw new ActionError("Crew member not found.");
 
+      const selectedProjects =
+        input.projectIds.length > 0
+          ? await tx
+              .select({ id: projects.id })
+              .from(projects)
+              .where(and(inArray(projects.id, input.projectIds), eq(projects.status, "active"), isNull(projects.deletedAt)))
+          : [];
+      if (selectedProjects.length !== input.projectIds.length) {
+        throw new ActionError("One of the selected projects is not active.");
+      }
+
+      const openAssignments = await tx
+        .select({
+          id: projectAssignments.id,
+          projectId: projectAssignments.projectId,
+          startDate: projectAssignments.startDate,
+          projectStatus: projects.status,
+          projectDeletedAt: projects.deletedAt,
+        })
+        .from(projectAssignments)
+        .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
+        .where(
+          and(
+            eq(projectAssignments.workerId, input.workerId),
+            isNull(projectAssignments.endDate),
+            isNull(projectAssignments.deletedAt),
+          ),
+        );
+      const desired = new Set(selectedProjects.map((project) => project.id));
+      const openActive = openAssignments.filter((a) => a.projectStatus === "active" && a.projectDeletedAt === null);
+      const openActiveIds = new Set(openActive.map((a) => a.projectId));
+      const toEnd = openActive.filter((a) => !desired.has(a.projectId));
+      const toStart = selectedProjects.filter((project) => !openActiveIds.has(project.id));
+
       const next = {
         fullName: input.fullName,
         phone: input.phone,
         workerCode: input.workerCode,
         baseRate: input.baseRate.toFixed(2),
         trade: input.trade ?? "",
+        photo: input.photo,
         dateHired: input.dateHired,
         address: input.address,
         emergencyContactName: input.emergencyContactName,
@@ -92,40 +194,107 @@ export async function updateWorker(_prev: ActionResult | null, formData: FormDat
       };
       const changes: Record<string, { from: unknown; to: unknown }> = {};
       for (const key of Object.keys(next) as (keyof typeof next)[]) {
+        if (key === "photo") {
+          if (current.photo !== next.photo) {
+            changes.photo = { from: current.photo ? "set" : null, to: next.photo ? "set" : null };
+          }
+          continue;
+        }
         if (current[key] !== next[key]) changes[key] = { from: current[key], to: next[key] };
       }
-      if (Object.keys(changes).length === 0) {
+      if (Object.keys(changes).length === 0 && toEnd.length === 0 && toStart.length === 0) {
         return;
       }
 
-      await tx
-        .update(users)
-        .set({ fullName: next.fullName, phone: next.phone, updatedAt: new Date() })
-        .where(eq(users.id, input.workerId));
-      await tx
-        .update(workers)
-        .set({
-          workerCode: next.workerCode,
-          baseRate: next.baseRate,
-          trade: next.trade,
-          dateHired: next.dateHired,
-          address: next.address,
-          emergencyContactName: next.emergencyContactName,
-          emergencyContactPhone: next.emergencyContactPhone,
-        })
-        .where(eq(workers.userId, input.workerId));
-      await appendAudit(tx, {
-        actorUserId: actor.id,
-        actorRole: actor.role,
-        action: "worker.update",
-        entityType: "worker",
-        entityId: input.workerId,
-        detail: { changes },
-      });
+      if (Object.keys(changes).length > 0) {
+        await tx
+          .update(users)
+          .set({ fullName: next.fullName, phone: next.phone, updatedAt: new Date() })
+          .where(eq(users.id, input.workerId));
+        await tx
+          .update(workers)
+          .set({
+            workerCode: next.workerCode,
+            baseRate: next.baseRate,
+            trade: next.trade,
+            photo: next.photo,
+            dateHired: next.dateHired,
+            address: next.address,
+            emergencyContactName: next.emergencyContactName,
+            emergencyContactPhone: next.emergencyContactPhone,
+          })
+          .where(eq(workers.userId, input.workerId));
+        await appendAudit(tx, {
+          actorUserId: actor.id,
+          actorRole: actor.role,
+          action: "worker.update",
+          entityType: "worker",
+          entityId: input.workerId,
+          detail: { changes },
+        });
+      }
+
+      const today = todayManila();
+      for (const assignment of toEnd) {
+        const endDate = assignment.startDate > today ? assignment.startDate : today;
+        await tx
+          .update(projectAssignments)
+          .set({ endDate, updatedAt: new Date() })
+          .where(eq(projectAssignments.id, assignment.id));
+        await appendAudit(tx, {
+          actorUserId: actor.id,
+          actorRole: actor.role,
+          action: "assignment.end",
+          entityType: "project_assignment",
+          entityId: assignment.id,
+          detail: {
+            projectId: assignment.projectId,
+            workerId: input.workerId,
+            startDate: assignment.startDate,
+            endDate,
+            source: "worker.update",
+          },
+        });
+        touchedProjectIds.push(assignment.projectId);
+      }
+
+      for (const project of toStart) {
+        const [assignment] = await tx
+          .insert(projectAssignments)
+          .values({
+            projectId: project.id,
+            workerId: input.workerId,
+            dailyRate: input.baseRate.toFixed(2),
+            startDate: today,
+            createdBy: actor.id,
+          })
+          .returning({ id: projectAssignments.id });
+        await appendAudit(tx, {
+          actorUserId: actor.id,
+          actorRole: actor.role,
+          action: "assignment.create",
+          entityType: "project_assignment",
+          entityId: assignment.id,
+          detail: {
+            projectId: project.id,
+            workerId: input.workerId,
+            dailyRate: input.baseRate.toFixed(2),
+            startDate: today,
+            source: "worker.update",
+          },
+        });
+        touchedProjectIds.push(project.id);
+      }
     });
 
     revalidatePath("/app/workers");
     revalidatePath(`/app/workers/${input.workerId}`);
+    if (touchedProjectIds.length > 0) {
+      revalidatePath("/app/projects");
+      revalidatePath("/app/payroll/weekly");
+      revalidatePath("/app");
+      for (const projectId of touchedProjectIds) revalidatePath(`/app/projects/${projectId}`);
+    }
     return { ok: true, message: "Crew member record updated." };
   });
 }

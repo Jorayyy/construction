@@ -68,13 +68,17 @@ export const workers = pgTable("workers", {
   workerCode: text("worker_code").notNull().unique(),
   baseRate: numeric("base_rate", { precision: 12, scale: 2 }).notNull().default("0"),
   trade: text("trade").notNull().default(""),
+  photo: text("photo"),
   dateHired: date("date_hired", { mode: "string" }),
   address: text("address"),
   emergencyContactName: text("emergency_contact_name"),
   emergencyContactPhone: text("emergency_contact_phone"),
   status: workerStatusEnum("status").notNull().default("active"),
   deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "date" }),
-}, (t) => [check("workers_base_rate_non_negative", sql`${t.baseRate} >= 0`)]);
+}, (t) => [
+  check("workers_base_rate_non_negative", sql`${t.baseRate} >= 0`),
+  check("workers_photo_size", sql`${t.photo} IS NULL OR length(${t.photo}) <= 200000`),
+]);
 
 export const projects = pgTable(
   "projects",

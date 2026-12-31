@@ -71,6 +71,13 @@
       "when": 1798613744464,
       "tag": "0009_married_squadron_supreme",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798698435739,
+      "tag": "0010_condemned_warbird",
+      "breakpoints": true
     }
   ]
 }

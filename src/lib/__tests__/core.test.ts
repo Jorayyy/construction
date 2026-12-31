@@ -136,7 +136,41 @@ describe("validation", () => {
       expect(ok.data.phone).toBe("09171234567");
       expect(ok.data.workerCode).toBe("W-001");
       expect(ok.data.trade).toBe("Mason");
+      expect(ok.data.photo).toBeNull();
+      expect(ok.data.projectIds).toEqual([]);
     }
+  });
+
+  it("accepts optional crew photo and unique project ids", () => {
+    const projectId = "11111111-1111-4111-8111-111111111111";
+    const ok = workerCreateSchema.safeParse({
+      fullName: "Juan Dela Cruz",
+      phone: "09171234567",
+      pin: "246810",
+      workerCode: "W-001",
+      baseRate: "650",
+      trade: "",
+      dateHired: "",
+      photo: "data:image/jpeg;base64,AAAA",
+      projectIds: [projectId, projectId],
+    });
+    expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.data.photo).toBe("data:image/jpeg;base64,AAAA");
+      expect(ok.data.projectIds).toEqual([projectId]);
+    }
+
+    const badPhoto = workerCreateSchema.safeParse({
+      fullName: "Juan Dela Cruz",
+      phone: "09171234567",
+      pin: "246810",
+      workerCode: "W-001",
+      baseRate: "650",
+      trade: "",
+      dateHired: "",
+      photo: "data:image/svg+xml;base64,AAAA",
+    });
+    expect(badPhoto.success).toBe(false);
   });
 
   it("bounds project coordinates and geofence radius", () => {

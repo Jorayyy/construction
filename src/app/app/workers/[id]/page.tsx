@@ -3,6 +3,9 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { CrewPhoto } from "@/components/crew-photo";
+import { CrewPhotoField } from "@/components/crew-photo-field";
+import { WorkerProjectsField } from "@/components/worker-projects-field";
 import { deleteAssignment } from "@/lib/actions/projects";
 import { deleteWorker, resetWorkerPin, setWorkerStatus, updateWorker } from "@/lib/actions/workers";
 import { requirePageUser } from "@/lib/auth/session";
@@ -44,6 +47,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
       workerCode: workers.workerCode,
       baseRate: workers.baseRate,
       trade: workers.trade,
+      photo: workers.photo,
       dateHired: workers.dateHired,
       address: workers.address,
       emergencyContactName: workers.emergencyContactName,
@@ -57,23 +61,31 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
 
   if (!worker || worker.role !== "worker") notFound();
 
-  const assignments = await db
-    .select({
-      id: projectAssignments.id,
-      projectId: projects.id,
-      projectCode: projects.code,
-      projectName: projects.name,
-      dailyRate: projectAssignments.dailyRate,
-      startDate: projectAssignments.startDate,
-      endDate: projectAssignments.endDate,
-    })
-    .from(projectAssignments)
-    .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
-    .where(and(eq(projectAssignments.workerId, id), isNull(projectAssignments.deletedAt)))
-    .orderBy(desc(projectAssignments.startDate), asc(projectAssignments.id));
+  const [assignments, activeProjects] = await Promise.all([
+    db
+      .select({
+        id: projectAssignments.id,
+        projectId: projects.id,
+        projectCode: projects.code,
+        projectName: projects.name,
+        dailyRate: projectAssignments.dailyRate,
+        startDate: projectAssignments.startDate,
+        endDate: projectAssignments.endDate,
+      })
+      .from(projectAssignments)
+      .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
+      .where(and(eq(projectAssignments.workerId, id), isNull(projectAssignments.deletedAt)))
+      .orderBy(desc(projectAssignments.startDate), asc(projectAssignments.id)),
+    db
+      .select({ id: projects.id, code: projects.code, name: projects.name })
+      .from(projects)
+      .where(and(eq(projects.status, "active"), isNull(projects.deletedAt)))
+      .orderBy(asc(projects.name)),
+  ]);
 
   const openAssignments = assignments.filter((a) => !a.endDate);
   const closedAssignments = assignments.filter((a) => a.endDate);
+  const openProjectIds = openAssignments.map((a) => a.projectId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -81,15 +93,20 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
         <Link href="/app/workers" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
           Back to crew
         </Link>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl font-semibold">{worker.fullName}</h1>
-          <span className="status-chip" data-tone={worker.status === "active" ? "ok" : "muted"}>
-            {worker.status}
-          </span>
+        <div className="mt-1 flex items-start gap-4">
+          <CrewPhoto name={worker.fullName} photo={worker.photo} className="size-20" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-3xl font-semibold">{worker.fullName}</h1>
+              <span className="status-chip" data-tone={worker.status === "active" ? "ok" : "muted"}>
+                {worker.status}
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-sm text-ink-soft">
+              {worker.workerCode} · {worker.phone}
+            </p>
+          </div>
         </div>
-        <p className="mt-1 font-mono text-sm text-ink-soft">
-          {worker.workerCode} · {worker.phone}
-        </p>
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -104,6 +121,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
               </p>
               <ActionForm action={updateWorker} submitLabel="Save changes" pendingLabel="Saving..." className="flex flex-col gap-4">
                 <input type="hidden" name="workerId" value={worker.id} />
+                <CrewPhotoField inputId="edit-photo" initialPhoto={worker.photo} />
                 <div>
                   <label htmlFor="edit-fullName" className="field-label">
                     Full name
@@ -188,6 +206,11 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                     />
                   </div>
                 </div>
+                <WorkerProjectsField
+                  projects={activeProjects}
+                  selectedIds={openProjectIds}
+                  help="Optional. Checking a project starts an assignment today at the base daily rate; unchecking ends its current assignment today."
+                />
               </ActionForm>
             </section>
           ) : (
@@ -293,7 +316,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
               <h2 id="assignments-heading" className="font-display text-xl font-semibold">
                 Project assignments
               </h2>
-              <p className="mt-1 text-sm text-ink-soft">Open assignments are the crew member&apos;s current site until ended.</p>
+              <p className="mt-1 text-sm text-ink-soft">Open assignments are the crew member&apos;s current projects until ended.</p>
             </div>
             {openAssignments.length === 0 ? (
               <p className="px-4 py-5 text-[15px] text-ink-soft">

@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { and, asc, eq, gte, isNull, lte, or } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { CrewPhoto } from "@/components/crew-photo";
+import { CrewPhotoField } from "@/components/crew-photo-field";
 import { GroupModal } from "@/components/group-modal";
 import { Modal } from "@/components/modal";
+import { WorkerProjectsField } from "@/components/worker-projects-field";
 import { createGroup, deleteGroup, setWorkerGroup } from "@/lib/actions/groups";
 import { createWorker, deleteWorker } from "@/lib/actions/workers";
 import { requirePageUser } from "@/lib/auth/session";
@@ -28,7 +31,7 @@ export default async function WorkersPage({
   const openGroups = (Array.isArray(sp.groups) ? sp.groups[0] : sp.groups) === "1";
   const today = todayManila();
 
-  const [rows, openAssignments, groupRows, groupMemberships] = await Promise.all([
+  const [rows, openAssignments, groupRows, groupMemberships, activeProjects] = await Promise.all([
     db
       .select({
         id: users.id,
@@ -36,6 +39,7 @@ export default async function WorkersPage({
         fullName: users.fullName,
         phone: users.phone,
         trade: workers.trade,
+        photo: workers.photo,
         status: workers.status,
       })
       .from(workers)
@@ -43,7 +47,7 @@ export default async function WorkersPage({
       .where(isNull(workers.deletedAt))
       .orderBy(asc(workers.workerCode)),
     db
-      .select({ workerId: projectAssignments.workerId, projectName: projects.name })
+      .select({ workerId: projectAssignments.workerId, projectId: projects.id, projectName: projects.name })
       .from(projectAssignments)
       .innerJoin(projects, eq(projects.id, projectAssignments.projectId))
       .where(and(isNull(projectAssignments.endDate), isNull(projectAssignments.deletedAt), isNull(projects.deletedAt)))
@@ -69,12 +73,17 @@ export default async function WorkersPage({
         ),
       )
       .orderBy(asc(groups.name), asc(workers.workerCode)),
+    db
+      .select({ id: projects.id, code: projects.code, name: projects.name })
+      .from(projects)
+      .where(and(eq(projects.status, "active"), isNull(projects.deletedAt)))
+      .orderBy(asc(projects.name)),
   ]);
 
-  const openSites = new Map<string, string[]>();
+  const openSites = new Map<string, { id: string; name: string }[]>();
   for (const row of openAssignments) {
     const sites = openSites.get(row.workerId) ?? [];
-    sites.push(row.projectName);
+    sites.push({ id: row.projectId, name: row.projectName });
     openSites.set(row.workerId, sites);
   }
   const workerGroup = new Map<string, string>();
@@ -263,6 +272,7 @@ export default async function WorkersPage({
                   </label>
                   <input id="worker-fullName" name="fullName" required className="field-input" autoComplete="off" />
                 </div>
+                <CrewPhotoField inputId="worker-photo" />
                 <div>
                   <label htmlFor="worker-phone" className="field-label">
                     Mobile number
@@ -356,6 +366,10 @@ export default async function WorkersPage({
                     Used on the weekly sheet, plus each project&apos;s onsite premium. Project assignments have their own daily rate.
                   </span>
                 </div>
+                <WorkerProjectsField
+                  projects={activeProjects}
+                  help="Optional. Selected projects start as open assignments today at the base daily rate."
+                />
               </ActionForm>
             </Modal>
           ) : null}
@@ -368,7 +382,7 @@ export default async function WorkersPage({
             Crew roster
           </h2>
           {visibleRows.length === 0 ? (
-            <div className="panel p-5">
+            <div className="rounded-[4px] border border-line bg-surface p-6">
               {rows.length === 0 ? (
                 <>
                   <p className="font-semibold">No crew members on the roster yet.</p>
@@ -388,37 +402,61 @@ export default async function WorkersPage({
               )}
             </div>
           ) : (
-            <ul className="panel divide-y divide-line">
+            <ul className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
               {visibleRows.map((worker) => {
                 const activeSites = openSites.get(worker.id) ?? [];
+                const crew = workerGroup.get(worker.id);
                 return (
                   <li
                     key={worker.id}
-                    className="flex flex-col gap-2 px-4 py-3 transition-colors duration-150 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                    className="flex flex-col overflow-hidden rounded-[4px] border border-line bg-surface transition-colors duration-150 hover:border-line-strong"
                   >
                     <Link
                       href={`/app/workers/${worker.id}`}
-                      className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5"
+                      className="flex flex-1 flex-col focus-visible:outline-offset-[-2px]"
                     >
-                      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <span className="font-semibold leading-tight">{worker.fullName}</span>
-                        <span className="font-mono text-xs text-ink-soft">{worker.workerCode}</span>
-                        {worker.status === "inactive" ? (
-                          <span className="text-xs font-medium text-ink-soft">Inactive</span>
-                        ) : null}
-                      </span>
-                      <span className="text-sm text-ink-soft">
-                        {worker.trade || "Trade not set"} · {worker.phone}
-                      </span>
-                      <span className="text-sm text-ink-soft">
-                        {activeSites.length > 0 ? activeSites.join(", ") : "No active site"}
-                      </span>
-                      <span className="text-sm text-ink-soft">
-                        {workerGroup.get(worker.id) ? `Crew: ${workerGroup.get(worker.id)}` : "No crew"}
-                      </span>
+                      <div className="flex flex-1 gap-3 p-4">
+                        <CrewPhoto name={worker.fullName} photo={worker.photo} className="size-14" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="min-w-0 truncate font-semibold leading-tight text-ink">{worker.fullName}</p>
+                            {worker.status === "inactive" ? (
+                              <span className="status-chip" data-tone="muted">
+                                Inactive
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="mt-0.5 font-mono text-[11px] text-ink-soft">{worker.workerCode}</p>
+                          <p className="mt-2 text-sm text-ink-soft">{worker.trade || "Trade not set"}</p>
+                          <p className="font-mono text-xs text-ink-soft">{worker.phone}</p>
+                        </div>
+                      </div>
+                      <div className="border-t border-line px-4 py-3">
+                        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
+                          Projects
+                        </p>
+                        {activeSites.length > 0 ? (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {activeSites.map((site) => (
+                              <span
+                                key={site.id}
+                                className="rounded-[3px] border border-line bg-paper px-2 py-0.5 text-xs text-ink"
+                              >
+                                {site.name}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-1 text-sm text-ink-soft">No active project</p>
+                        )}
+                      </div>
                     </Link>
-                    {canWrite && worker.status === "inactive" ? (
-                      <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex items-center justify-between gap-3 border-t border-line bg-paper/50 px-4 py-2">
+                      <p className="min-w-0 truncate text-xs text-ink-soft">
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">Crew</span>
+                        <span className="ml-2 font-medium text-ink">{crew ?? "No crew"}</span>
+                      </p>
+                      {canWrite && worker.status === "inactive" ? (
                         <ActionForm
                           action={deleteWorker}
                           submitLabel="Delete"
@@ -428,8 +466,8 @@ export default async function WorkersPage({
                         >
                           <input type="hidden" name="workerId" value={worker.id} />
                         </ActionForm>
-                      </div>
-                    ) : null}
+                      ) : null}
+                    </div>
                   </li>
                 );
               })}

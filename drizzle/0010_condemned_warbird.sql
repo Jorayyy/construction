@@ -1,0 +1,2 @@
+ALTER TABLE "workers" ADD COLUMN "photo" text;--> statement-breakpoint
+ALTER TABLE "workers" ADD CONSTRAINT "workers_photo_size" CHECK ("workers"."photo" IS NULL OR length("workers"."photo") <= 200000);
