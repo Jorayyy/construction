@@ -199,6 +199,10 @@ export const groupCreateSchema = z.object({
   name: nameField("Group name"),
 });
 
+export const groupDeleteSchema = z.object({
+  groupId: z.uuid("Invalid group."),
+});
+
 export const workerGroupSetSchema = z.object({
   workerId: z.uuid("Pick a worker."),
   groupId: z.union([z.uuid("Invalid group."), z.literal("")]),

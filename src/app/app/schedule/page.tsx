@@ -92,7 +92,7 @@ export default async function SchedulePage({
             days with no entry mean no project for that group. Ungrouped workers use their project assignments.
           </p>
         </div>
-        <Link href="/app/workers#group" className="btn">
+        <Link href="/app/workers?groups=1" className="btn">
           Manage groups
         </Link>
       </header>

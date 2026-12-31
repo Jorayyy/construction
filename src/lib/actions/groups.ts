@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { groupMembers, groupSchedules, groups, projects, workers } from "@/lib/db/schema";
 import {
   groupCreateSchema,
+  groupDeleteSchema,
   groupScheduleClearSchema,
   groupScheduleSetSchema,
   workerGroupSetSchema,
@@ -45,6 +46,50 @@ export async function createGroup(_prev: ActionResult | null, formData: FormData
 
     revalidateGroups();
     return { ok: true, message: `Group ${input.name} created.` };
+  });
+}
+
+export async function deleteGroup(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const actor = await authorize("assignments.write");
+    const input = parseInput(groupDeleteSchema, formToObject(formData));
+
+    let groupName = "";
+    await db.transaction(async (tx) => {
+      const [group] = await tx
+        .select({ id: groups.id, name: groups.name })
+        .from(groups)
+        .where(eq(groups.id, input.groupId))
+        .limit(1);
+      if (!group) throw new ActionError("Group not found.");
+      groupName = group.name;
+
+      const removedMembers = await tx
+        .delete(groupMembers)
+        .where(eq(groupMembers.groupId, group.id))
+        .returning({ id: groupMembers.id });
+      const removedSchedules = await tx
+        .delete(groupSchedules)
+        .where(eq(groupSchedules.groupId, group.id))
+        .returning({ id: groupSchedules.id });
+      await tx.delete(groups).where(eq(groups.id, group.id));
+
+      await appendAudit(tx, {
+        actorUserId: actor.id,
+        actorRole: actor.role,
+        action: "group.delete",
+        entityType: "group",
+        entityId: group.id,
+        detail: {
+          name: group.name,
+          membersRemoved: removedMembers.length,
+          schedulesRemoved: removedSchedules.length,
+        },
+      });
+    });
+
+    revalidateGroups();
+    return { ok: true, message: `Group ${groupName} deleted.` };
   });
 }
 
