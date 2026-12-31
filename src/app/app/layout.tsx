@@ -3,6 +3,7 @@ import Image from "next/image";
 import { NavLinks, type NavItem } from "@/components/nav-links";
 import { logoutAction } from "@/lib/actions/auth";
 import { requirePageUser } from "@/lib/auth/session";
+import { INVENTORY_HUB_HREF, INVENTORY_SECTIONS } from "@/lib/inventory";
 import { can } from "@/lib/rbac";
 import { ROLE_LABELS } from "@/lib/validation";
 
@@ -13,15 +14,28 @@ export const metadata: Metadata = {
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageUser("dashboard.read");
-  const items: NavItem[] = [
+  const dailyItems: NavItem[] = [
     { href: "/app", label: "Overview", short: "Home", group: "Daily" },
     ...(can(user.role, "workers.read") ? [{ href: "/app/workers", label: "Crew", short: "Crew", group: "Daily" }] : []),
     ...(can(user.role, "projects.read") ? [{ href: "/app/projects", label: "Projects", short: "Sites", group: "Daily" }] : []),
     ...(can(user.role, "attendance.read") ? [{ href: "/app/schedule", label: "Schedule", short: "Sched", group: "Daily" }] : []),
     ...(can(user.role, "attendance.read") ? [{ href: "/app/attendance", label: "Attendance", short: "Time", group: "Daily" }] : []),
+  ];
+  const inventoryItems: NavItem[] = INVENTORY_SECTIONS.map((section) => ({
+    href: section.href,
+    label: section.label,
+    group: "Inventory",
+  }));
+  const moneyAndRecordsItems: NavItem[] = [
     ...(can(user.role, "payroll.read") ? [{ href: "/app/payroll", label: "Payroll", short: "Pay", group: "Money" }] : []),
     ...(can(user.role, "audit.read") ? [{ href: "/app/ledger", label: "Ledger", group: "Records" }] : []),
     ...(can(user.role, "users.manage") ? [{ href: "/app/access", label: "Access", group: "Records" }] : []),
+  ];
+  const items: NavItem[] = [...dailyItems, ...inventoryItems, ...moneyAndRecordsItems];
+  const bottomItems: NavItem[] = [
+    ...dailyItems,
+    { href: INVENTORY_HUB_HREF, label: "Inventory", short: "Inv", group: "Inventory" },
+    ...moneyAndRecordsItems,
   ];
 
   return (
@@ -93,7 +107,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        <NavLinks items={items} variant="bottom" />
+        <NavLinks items={items} bottomItems={bottomItems} variant="bottom" />
       </nav>
     </div>
   );
