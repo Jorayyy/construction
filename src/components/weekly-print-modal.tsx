@@ -124,22 +124,7 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
           </div>
 
           <div className="mt-4 overflow-x-auto print:overflow-visible">
-            <table className="sheet-table sheet-table-fixed">
-              <colgroup>
-                <col style={{ width: "3%" }} />
-                <col style={{ width: "14%" }} />
-                <col style={{ width: "14%" }} />
-                <col style={{ width: "4%" }} />
-                <col style={{ width: "8%" }} />
-                <col style={{ width: "7%" }} />
-                <col style={{ width: "4%" }} />
-                <col style={{ width: "8%" }} />
-                <col style={{ width: "8%" }} />
-                <col style={{ width: "8%" }} />
-                <col style={{ width: "5%" }} />
-                <col style={{ width: "8%" }} />
-                <col style={{ width: "9%" }} />
-              </colgroup>
+            <table className="sheet-table">
               <thead>
                 <tr>
                   <th>#</th>
