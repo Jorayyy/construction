@@ -7,6 +7,7 @@ export type WeeklyPrintRow = {
   workerId: string;
   workerName: string;
   workerCode: string;
+  projects: { code: string; name: string }[];
   days: number;
   basicPay: number;
   lateUndertimeDeduction: number;
@@ -128,6 +129,7 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
                 <tr>
                   <th>#</th>
                   <th>Worker</th>
+                  <th>Projects</th>
                   <th>Days</th>
                   <th>Basic pay</th>
                   <th>Late / UT</th>
@@ -147,6 +149,14 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
                       <span className="font-semibold">{row.workerName}</span>
                       <span className="block font-mono text-[10px] text-ink-soft">{row.workerCode}</span>
                     </td>
+                    <td>
+                      {row.projects.map((project) => (
+                        <span key={project.code} className="block">
+                          {project.name}
+                          <span className="block font-mono text-[10px] text-ink-soft">{project.code}</span>
+                        </span>
+                      ))}
+                    </td>
                     <td className="num">{row.days}</td>
                     <td className="num">{peso(row.basicPay)}</td>
                     <td className="num">{row.lateUndertimeDeduction > 0 ? `-${peso(row.lateUndertimeDeduction)}` : peso(0)}</td>
@@ -161,7 +171,7 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={2}>Totals</td>
+                  <td colSpan={3}>Totals</td>
                   <td className="num">{rows.reduce((sum, row) => sum + row.days, 0)}</td>
                   <td className="num">{peso(totals.basicPay)}</td>
                   <td className="num">{totals.lateUndertimeDeduction > 0 ? `-${peso(totals.lateUndertimeDeduction)}` : peso(0)}</td>

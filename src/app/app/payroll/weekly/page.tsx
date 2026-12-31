@@ -63,6 +63,9 @@ function MoneyInput({
 }
 
 function WorkerCard({ row, editable }: { row: WeeklySheetRow; editable: boolean }) {
+  const projects = [
+    ...new Map(row.dtr.map((day) => [day.projectId, { code: day.projectCode, name: day.projectName }])).values(),
+  ];
   return (
     <article className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -72,6 +75,12 @@ function WorkerCard({ row, editable }: { row: WeeklySheetRow; editable: boolean 
             <span className="font-mono">{row.workerCode}</span> · base {peso(row.baseRate)} · {row.dtr.length} approved
             day{row.dtr.length === 1 ? "" : "s"}
           </p>
+          {projects.length > 0 ? (
+            <p className="mt-0.5 text-xs text-ink-soft">
+              Project{projects.length === 1 ? "" : "s"}:{" "}
+              {projects.map((project) => `${project.name} (${project.code})`).join(", ")}
+            </p>
+          ) : null}
         </div>
         <div className="text-right">
           <p className="text-xs text-ink-soft">Total pay</p>
@@ -374,6 +383,9 @@ export default async function WeeklyPayrollSheetPage({
             workerId: row.workerId,
             workerName: row.workerName,
             workerCode: row.workerCode,
+            projects: [
+              ...new Map(row.dtr.map((day) => [day.projectId, { code: day.projectCode, name: day.projectName }])).values(),
+            ],
             days: row.dtr.length,
             basicPay: row.basicPay,
             lateUndertimeDeduction: row.lateUndertimeDeduction,
