@@ -127,16 +127,17 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
             <table className="sheet-table sheet-table-fixed">
               <colgroup>
                 <col style={{ width: "3%" }} />
-                <col style={{ width: "15%" }} />
-                <col style={{ width: "18%" }} />
-                <col style={{ width: "5%" }} />
-                <col style={{ width: "9%" }} />
-                <col style={{ width: "8%" }} />
-                <col style={{ width: "5%" }} />
-                <col style={{ width: "8%" }} />
-                <col style={{ width: "8%" }} />
-                <col style={{ width: "8%" }} />
+                <col style={{ width: "14%" }} />
+                <col style={{ width: "14%" }} />
                 <col style={{ width: "4%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "7%" }} />
+                <col style={{ width: "4%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "5%" }} />
+                <col style={{ width: "8%" }} />
                 <col style={{ width: "9%" }} />
               </colgroup>
               <thead>
@@ -153,6 +154,7 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
                   <th>Deduction</th>
                   <th>CA (memo)</th>
                   <th>Total pay</th>
+                  <th>Signature</th>
                 </tr>
               </thead>
               <tbody>
@@ -180,6 +182,7 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
                     <td className="num">{row.deduction > 0 ? `-${peso(row.deduction)}` : peso(0)}</td>
                     <td className="num">{row.caLiquidation > 0 ? peso(row.caLiquidation) : peso(0)}</td>
                     <td className="num font-semibold">{peso(row.total)}</td>
+                    <td className="signature-cell" />
                   </tr>
                 ))}
               </tbody>
@@ -195,6 +198,7 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
                   <td className="num">{totals.deduction > 0 ? `-${peso(totals.deduction)}` : peso(0)}</td>
                   <td className="num">{totals.caLiquidation > 0 ? peso(totals.caLiquidation) : peso(0)}</td>
                   <td className="num font-semibold">{peso(totals.total)}</td>
+                  <td />
                 </tr>
               </tfoot>
             </table>

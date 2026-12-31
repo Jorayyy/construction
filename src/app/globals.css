@@ -330,6 +330,21 @@
     table-layout: fixed;
   }
 
+  .sheet-table-fixed th,
+  .sheet-table-fixed td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .sheet-table-fixed thead th {
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .sheet-table .signature-cell {
+    height: 34px;
+  }
+
   .sheet-table .wrap {
     white-space: normal;
     overflow-wrap: anywhere;
