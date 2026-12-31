@@ -9,6 +9,7 @@ import {
   attendanceReviews,
   auditLog,
   devices,
+  kioskAssignments,
   projectAssignments,
   projects,
   users,
@@ -61,7 +62,17 @@ export default async function DashboardPage() {
       .select({ workerId: projectAssignments.workerId })
       .from(projectAssignments)
       .where(and(isNull(projectAssignments.endDate), isNull(projectAssignments.deletedAt))),
-    db.select({ projectId: devices.projectId }).from(devices).where(eq(devices.isActive, true)),
+    db
+      .select({ projectId: kioskAssignments.projectId })
+      .from(kioskAssignments)
+      .innerJoin(devices, eq(devices.id, kioskAssignments.deviceId))
+      .where(
+        and(
+          eq(kioskAssignments.workDate, today),
+          isNull(kioskAssignments.unassignedAt),
+          eq(devices.isActive, true),
+        ),
+      ),
     db
       .select({
         workerId: attendancePunches.workerId,
@@ -142,6 +153,7 @@ export default async function DashboardPage() {
   const activeProjectIds = new Set(projectRows.map((row) => row.id));
   const pairedProjects = new Set(activeDeviceRows.map((row) => row.projectId).filter((id) => activeProjectIds.has(id)));
   const unpairedProjects = activeProjects - pairedProjects.size;
+  const kioskHref = can(user.role, "devices.manage") ? "/app/kiosks" : "/app/projects";
 
   const todaySlots = new Map<string, { workerId: string; projectId: string; punches: PunchLike[] }>();
   for (const punch of todayPunchRows) {
@@ -255,10 +267,10 @@ export default async function DashboardPage() {
       tone: unassignedWorkers > 0 ? "warn" : "ok",
     },
     {
-      label: "Active projects without a kiosk",
+      label: "Active projects without a kiosk today",
       count: unpairedProjects,
-      detail: "No active kiosk tablet paired for crew punches.",
-      href: "/app/projects",
+      detail: "No kiosk tablet assigned for crew punches today.",
+      href: kioskHref,
       tone: unpairedProjects > 0 ? "warn" : "ok",
     },
   ];
@@ -280,7 +292,7 @@ export default async function DashboardPage() {
       title: "Sites",
       metric: activeProjects,
       unit: "active project",
-      detail: `${pairedProjects.size} with kiosk, ${missingSchedules} missing shift times`,
+      detail: `${pairedProjects.size} with kiosk today, ${missingSchedules} missing shift times`,
       cta: "Manage projects",
       href: "/app/projects",
       tone: missingSchedules > 0 || unpairedProjects > 0 ? "warn" : "ok",
@@ -331,7 +343,7 @@ export default async function DashboardPage() {
     { label: "Active crew members", value: activeWorkers },
     { label: "Active projects", value: activeProjects },
     { label: "Open assignments", value: openAssignments },
-    { label: "Paired kiosks", value: pairedProjects.size },
+    { label: "Kiosks assigned today", value: pairedProjects.size },
     { label: "Approved days this week", value: weekApproved },
     { label: "Pending days this week", value: weekPending },
   ];
@@ -376,9 +388,16 @@ export default async function DashboardPage() {
               </Link>{" "}
               with their mobile number, trade, and 6-digit PIN.
             </li>
-            <li>Open a project to assign crew members, set daily rates, define payroll line items, and pair a kiosk tablet.</li>
+            <li>Open a project to assign crew members, set daily rates, and define payroll line items.</li>
             <li>
-              Crew punch on the paired kiosk tablet. Review{" "}
+              Register a kiosk tablet on the{" "}
+              <Link href="/app/kiosks" className="font-semibold text-accent-dark underline">
+                Kiosks
+              </Link>{" "}
+              page, then assign it to a project for the day.
+            </li>
+            <li>
+              Crew punch on the assigned kiosk tablet. Review{" "}
               <Link href="/app/attendance" className="font-semibold text-accent-dark underline">
                 Attendance
               </Link>{" "}
@@ -447,7 +466,7 @@ export default async function DashboardPage() {
                 <div className="px-4 py-5">
                   <p className="text-[15px] font-semibold">Nothing needs attention right now</p>
                   <p className="mt-1 text-sm text-ink-soft">
-                    Schedules, crew assignments, kiosk pairing, today&apos;s reviews, open shifts, and this week&apos;s
+                    Schedules, crew assignments, today&apos;s kiosk assignments, open shifts, and this week&apos;s
                     flagged days are all clear.
                   </p>
                 </div>

@@ -328,7 +328,7 @@ export async function resetWorkerPin(_prev: ActionResult | null, formData: FormD
     });
 
     revalidatePath(`/app/workers/${input.workerId}`);
-    return { ok: true, message: "PIN reset. Use it at the kiosk and on the payslip page." };
+    return { ok: true, message: "PIN reset. Use it at the kiosk and on the attendance and payslips page." };
   });
 }
 

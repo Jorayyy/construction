@@ -263,7 +263,7 @@ export default async function WorkersPage({
             <Modal
               triggerLabel="Add crew member"
               title="Add crew member"
-              description="The crew member uses their mobile number and PIN at the site kiosk, and their name and PIN on the payslip page."
+              description="The crew member uses their mobile number and PIN at the site kiosk, and their name and PIN on the attendance and payslips page."
             >
               <ActionForm action={createWorker} submitLabel="Add crew member" pendingLabel="Adding..." className="flex flex-col gap-4">
                 <div>
@@ -319,7 +319,7 @@ export default async function WorkersPage({
                       autoComplete="off"
                     />
                     <span className="field-help">
-                      The PIN works at the kiosk and on the payslip page. Details can be changed later on the crew member page.
+                      The PIN works at the kiosk and on the attendance and payslips page. Details can be changed later on the crew member page.
                     </span>
                   </div>
                 </div>

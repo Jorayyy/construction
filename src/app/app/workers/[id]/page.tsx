@@ -253,7 +253,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
                 PIN and access
               </h2>
               <p className="mt-1 mb-4 text-sm text-ink-soft">
-                Resetting the PIN changes it for kiosk punches and payslip lookup.
+                Resetting the PIN changes it for kiosk punches and attendance and payslip lookup.
               </p>
               <ActionForm action={resetWorkerPin} submitLabel="Reset PIN" pendingLabel="Resetting..." className="flex flex-col gap-4">
                 <input type="hidden" name="workerId" value={worker.id} />

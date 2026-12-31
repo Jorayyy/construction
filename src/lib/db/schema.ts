@@ -245,26 +245,47 @@ export const payComponents = pgTable(
   ],
 );
 
-export const devices = pgTable(
-  "devices",
+export const devices = pgTable("devices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  label: text("label").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => users.id, { onDelete: "restrict" }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
+  createdAt,
+});
+
+export const kioskAssignments = pgTable(
+  "kiosk_assignments",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => devices.id, { onDelete: "restrict" }),
     projectId: uuid("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "restrict" }),
-    label: text("label").notNull(),
-    tokenHash: text("token_hash").notNull().unique(),
-    isActive: boolean("is_active").notNull().default(true),
-    createdBy: uuid("created_by")
+    workDate: date("work_date", { mode: "string" }).notNull(),
+    assignedBy: uuid("assigned_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
-    revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
-    createdAt,
+    assignedAt: timestamp("assigned_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    unassignedBy: uuid("unassigned_by").references(() => users.id, { onDelete: "restrict" }),
+    unassignedAt: timestamp("unassigned_at", { withTimezone: true, mode: "date" }),
   },
   (t) => [
-    index("devices_project_idx").on(t.projectId),
-    uniqueIndex("devices_active_project_unique").on(t.projectId).where(sql`${t.isActive} = true`),
+    check(
+      "kiosk_assignments_unassign_after_assign",
+      sql`${t.unassignedAt} IS NULL OR ${t.unassignedAt} >= ${t.assignedAt}`,
+    ),
+    uniqueIndex("kiosk_assignments_active_device_day_unique")
+      .on(t.deviceId, t.workDate)
+      .where(sql`${t.unassignedAt} IS NULL`),
+    index("kiosk_assignments_project_day_idx").on(t.projectId, t.workDate),
+    index("kiosk_assignments_device_day_idx").on(t.deviceId, t.workDate),
   ],
 );
 

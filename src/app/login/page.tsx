@@ -51,13 +51,13 @@ export default async function LoginPage() {
 
         <div className="mt-4 rounded-[4px] border border-line bg-surface p-4">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
-            Crew payslips
+            Crew attendance and payslips
           </p>
           <Link
             href="/payslips"
             className="mt-1 inline-flex text-sm font-semibold text-ink underline decoration-accent-dark decoration-2 underline-offset-4 hover:decoration-ink"
           >
-            Open your payslips with your name and PIN
+            Open your attendance and payslips with your name and PIN
           </Link>
         </div>
       </div>

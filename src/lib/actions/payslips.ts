@@ -6,6 +6,7 @@ import { formToObject, parseInput } from "@/lib/action";
 import { ActionError } from "@/lib/auth/session";
 import { verifySecret } from "@/lib/auth/crypto";
 import { clearThrottle, getLockedUntil, recordFailure } from "@/lib/auth/throttle";
+import { loadCrewAttendance } from "@/lib/crew-attendance";
 import { db } from "@/lib/db";
 import { payrollItems, payrollRuns, projects, users } from "@/lib/db/schema";
 import { normalizeWorkerName, type PayslipLookupResult, type PublicPayslip } from "@/lib/payslips";
@@ -59,33 +60,36 @@ export async function lookupPayslips(
     }
     await clearThrottle(key);
 
-    const rows = await db
-      .select({
-        id: payrollItems.id,
-        daysWorked: payrollItems.daysWorked,
-        hoursWorked: payrollItems.hoursWorked,
-        basicPay: payrollItems.basicPay,
-        lines: payrollItems.lines,
-        grossPay: payrollItems.grossPay,
-        totalDeductions: payrollItems.totalDeductions,
-        netPay: payrollItems.netPay,
-        periodStart: payrollRuns.periodStart,
-        periodEnd: payrollRuns.periodEnd,
-        status: payrollRuns.status,
-        projectName: projects.name,
-        projectCode: projects.code,
-      })
-      .from(payrollItems)
-      .innerJoin(payrollRuns, eq(payrollRuns.id, payrollItems.runId))
-      .innerJoin(projects, eq(projects.id, payrollRuns.projectId))
-      .where(and(eq(payrollItems.workerId, worker.id), inArray(payrollRuns.status, ["locked", "paid"])))
-      .orderBy(desc(payrollRuns.periodStart));
+    const [rows, attendance] = await Promise.all([
+      db
+        .select({
+          id: payrollItems.id,
+          daysWorked: payrollItems.daysWorked,
+          hoursWorked: payrollItems.hoursWorked,
+          basicPay: payrollItems.basicPay,
+          lines: payrollItems.lines,
+          grossPay: payrollItems.grossPay,
+          totalDeductions: payrollItems.totalDeductions,
+          netPay: payrollItems.netPay,
+          periodStart: payrollRuns.periodStart,
+          periodEnd: payrollRuns.periodEnd,
+          status: payrollRuns.status,
+          projectName: projects.name,
+          projectCode: projects.code,
+        })
+        .from(payrollItems)
+        .innerJoin(payrollRuns, eq(payrollRuns.id, payrollItems.runId))
+        .innerJoin(projects, eq(projects.id, payrollRuns.projectId))
+        .where(and(eq(payrollItems.workerId, worker.id), inArray(payrollRuns.status, ["locked", "paid"])))
+        .orderBy(desc(payrollRuns.periodStart)),
+      loadCrewAttendance(worker.id),
+    ]);
 
     const payslips: PublicPayslip[] = rows.map((row) => ({
       ...row,
       status: row.status === "paid" ? "paid" : "locked",
     }));
-    return { ok: true, workerName: worker.fullName, payslips };
+    return { ok: true, workerName: worker.fullName, payslips, attendance };
   } catch (error) {
     if (error instanceof ActionError) {
       return { ok: false, error: error.message };

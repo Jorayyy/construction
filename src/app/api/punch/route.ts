@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { resolveWorkerProject } from "@/lib/assignment-lookup";
 import { appendAudit } from "@/lib/audit";
@@ -6,7 +6,7 @@ import { manilaDateKey, manilaDayRange, nextPunchKind, round2 } from "@/lib/atte
 import { sha256Hex, verifySecret } from "@/lib/auth/crypto";
 import { clearThrottle, getLockedUntil, recordFailure } from "@/lib/auth/throttle";
 import { db } from "@/lib/db";
-import { attendancePunches, devices, projects, users } from "@/lib/db/schema";
+import { attendancePunches, devices, kioskAssignments, projects, users } from "@/lib/db/schema";
 import { haversineMeters } from "@/lib/geo";
 import { normalizePhone } from "@/lib/validation";
 
@@ -57,26 +57,17 @@ export async function POST(request: Request): Promise<Response> {
   const body = parsed.data;
 
   const token = body.token;
-  if (!token) return fail(401, "This kiosk is not paired or was revoked. Ask the engineer for a new kiosk link.");
+  if (!token) return fail(401, "This kiosk is not registered or was revoked. Ask the engineer for a new kiosk link.");
   if (!body.phone || !body.pin) return fail(400, "Enter your mobile number and PIN.");
   const source = "kiosk" as const;
 
   const [device] = await db
-    .select({
-      id: devices.id,
-      projectId: devices.projectId,
-      name: projects.name,
-      status: projects.status,
-      latitude: projects.latitude,
-      longitude: projects.longitude,
-      geofenceRadiusM: projects.geofenceRadiusM,
-    })
+    .select({ id: devices.id })
     .from(devices)
-    .innerJoin(projects, eq(projects.id, devices.projectId))
     .where(and(eq(devices.tokenHash, sha256Hex(token)), eq(devices.isActive, true)))
     .limit(1);
   if (!device) {
-    return fail(401, "This kiosk is not paired or was revoked. Ask the engineer for a new kiosk link.");
+    return fail(401, "This kiosk is not registered or was revoked. Ask the engineer for a new kiosk link.");
   }
 
   const phone = normalizePhone(body.phone);
@@ -102,16 +93,6 @@ export async function POST(request: Request): Promise<Response> {
   const workerId = worker.id;
   const workerName = worker.fullName;
   const deviceId = device.id;
-  const site: SiteInfo = {
-    id: device.projectId,
-    name: device.name,
-    status: device.status,
-    latitude: device.latitude,
-    longitude: device.longitude,
-    geofenceRadiusM: device.geofenceRadiusM,
-  };
-
-  if (site.status !== "active") return fail(403, "This project is archived and no longer accepts punches.");
 
   const at = new Date(body.punchedAt);
   const now = Date.now();
@@ -123,6 +104,42 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const day = manilaDateKey(at);
+  const [assignment] = await db
+    .select({
+      projectId: kioskAssignments.projectId,
+      name: projects.name,
+      status: projects.status,
+      latitude: projects.latitude,
+      longitude: projects.longitude,
+      geofenceRadiusM: projects.geofenceRadiusM,
+    })
+    .from(kioskAssignments)
+    .innerJoin(projects, eq(projects.id, kioskAssignments.projectId))
+    .where(
+      and(
+        eq(kioskAssignments.deviceId, deviceId),
+        eq(kioskAssignments.workDate, day),
+        isNull(kioskAssignments.unassignedAt),
+      ),
+    )
+    .orderBy(desc(kioskAssignments.assignedAt))
+    .limit(1);
+  if (!assignment) {
+    return fail(
+      403,
+      "This kiosk is not assigned to a project for this day. Ask the engineer to assign it on the Kiosks page.",
+    );
+  }
+
+  const site: SiteInfo = {
+    id: assignment.projectId,
+    name: assignment.name,
+    status: assignment.status,
+    latitude: assignment.latitude,
+    longitude: assignment.longitude,
+    geofenceRadiusM: assignment.geofenceRadiusM,
+  };
+  if (site.status !== "active") return fail(403, "This project is archived and no longer accepts punches.");
   const assignedProjectId = await resolveWorkerProject(db, workerId, day);
   if (assignedProjectId !== site.id) return fail(403, `You are not assigned to ${site.name} on that date.`);
 
@@ -188,9 +205,7 @@ export async function POST(request: Request): Promise<Response> {
         deviceId,
       },
     });
-    if (deviceId) {
-      await tx.update(devices).set({ lastSeenAt: new Date() }).where(eq(devices.id, deviceId));
-    }
+    await tx.update(devices).set({ lastSeenAt: new Date() }).where(eq(devices.id, deviceId));
     return inserted.id;
   });
 

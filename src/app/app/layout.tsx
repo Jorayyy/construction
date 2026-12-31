@@ -20,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...(can(user.role, "projects.read") ? [{ href: "/app/projects", label: "Projects", short: "Sites", group: "Daily" }] : []),
     ...(can(user.role, "attendance.read") ? [{ href: "/app/schedule", label: "Schedule", short: "Sched", group: "Daily" }] : []),
     ...(can(user.role, "attendance.read") ? [{ href: "/app/attendance", label: "Attendance", short: "Time", group: "Daily" }] : []),
+    ...(can(user.role, "devices.manage") ? [{ href: "/app/kiosks", label: "Kiosks", short: "Kiosk", group: "Daily" }] : []),
   ];
   const inventoryItems: NavItem[] = INVENTORY_SECTIONS.map((section) => ({
     href: section.href,

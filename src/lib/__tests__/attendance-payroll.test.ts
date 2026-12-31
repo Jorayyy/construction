@@ -10,7 +10,14 @@ import {
 } from "../attendance";
 import { haversineMeters } from "../geo";
 import { computePayroll } from "../payroll";
-import { attendanceReviewSchema, manualPunchSchema, payrollRunCreateSchema } from "../validation";
+import {
+  attendanceReviewSchema,
+  deviceAssignSchema,
+  deviceRegisterSchema,
+  deviceUnassignSchema,
+  manualPunchSchema,
+  payrollRunCreateSchema,
+} from "../validation";
 
 function punch(kind: PunchLike["kind"], iso: string, extra: Partial<PunchLike> = {}): PunchLike {
   return { kind, punchedAt: new Date(iso), withinGeofence: true, source: "phone", ...extra };
@@ -154,5 +161,19 @@ describe("punch and payroll validation", () => {
     expect(payrollRunCreateSchema.safeParse({ ...base, periodStart: "2026-12-16", periodEnd: "2026-12-31" }).success).toBe(true);
     expect(payrollRunCreateSchema.safeParse({ ...base, periodStart: "2026-12-31", periodEnd: "2026-12-16" }).success).toBe(false);
     expect(payrollRunCreateSchema.safeParse({ ...base, periodStart: "2026-01-01", periodEnd: "2026-03-01" }).success).toBe(false);
+  });
+
+  it("validates kiosk registration, assignment, and unassignment", () => {
+    const ids = {
+      deviceId: "33333333-3333-4333-8333-333333333333",
+      projectId: "22222222-2222-4222-8222-222222222222",
+      assignmentId: "44444444-4444-4444-8444-444444444444",
+    };
+    expect(deviceRegisterSchema.safeParse({ label: "Gate tablet" }).success).toBe(true);
+    expect(deviceRegisterSchema.safeParse({ label: " " }).success).toBe(false);
+    expect(deviceAssignSchema.safeParse({ deviceId: ids.deviceId, projectId: ids.projectId }).success).toBe(true);
+    expect(deviceAssignSchema.safeParse({ deviceId: "not-a-uuid", projectId: ids.projectId }).success).toBe(false);
+    expect(deviceUnassignSchema.safeParse({ assignmentId: ids.assignmentId }).success).toBe(true);
+    expect(deviceUnassignSchema.safeParse({ assignmentId: "" }).success).toBe(false);
   });
 });

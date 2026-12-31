@@ -65,7 +65,7 @@ export function KioskClient() {
     event.preventDefault();
     const next = extractToken(tokenInput);
     if (next.length < 20) {
-      setError("Paste the full kiosk link from the project page, or its token.");
+      setError("Paste the full kiosk link from the Kiosks page, or its token.");
       return;
     }
     window.localStorage.setItem(TOKEN_KEY, next);
@@ -168,10 +168,10 @@ export function KioskClient() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 py-5">
         {!token ? (
           <form onSubmit={saveToken} className="panel flex flex-col gap-3 p-5">
-            <h1 className="font-display text-2xl font-semibold">Pair this kiosk</h1>
+            <h1 className="font-display text-2xl font-semibold">Register this kiosk</h1>
             <p className="text-sm text-ink-soft">
-              An owner or engineer creates a kiosk link on the project page. Paste that link here once; this tablet
-              remembers it.
+              An owner or engineer creates a kiosk link on the Kiosks page, then assigns it to a project each day. Paste
+              that link here once; this tablet remembers it.
             </p>
             <label htmlFor="kiosk-token" className="field-label">
               Kiosk link or token
@@ -192,7 +192,7 @@ export function KioskClient() {
               </p>
             ) : null}
             <button type="submit" className="btn btn-primary">
-              Pair kiosk
+              Register kiosk
             </button>
           </form>
         ) : (
@@ -305,7 +305,7 @@ export function KioskClient() {
             ) : null}
 
             <button type="button" onClick={unpair} className="btn self-start text-sm">
-              Unpair this kiosk
+              Forget this kiosk link
             </button>
           </>
         )}

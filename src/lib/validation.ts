@@ -281,9 +281,23 @@ export const staffStatusSchema = z.object({
   isActive: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
 
-export const deviceCreateSchema = z.object({
-  projectId: z.uuid("Invalid project."),
-  label: z.string().trim().min(2, "Device label needs at least 2 characters.").max(60, "Device label is too long."),
+const deviceLabelField = z
+  .string()
+  .trim()
+  .min(2, "Device label needs at least 2 characters.")
+  .max(60, "Device label is too long.");
+
+export const deviceRegisterSchema = z.object({
+  label: deviceLabelField,
+});
+
+export const deviceAssignSchema = z.object({
+  deviceId: z.uuid("Invalid device."),
+  projectId: z.uuid("Pick a project."),
+});
+
+export const deviceUnassignSchema = z.object({
+  assignmentId: z.uuid("Invalid kiosk assignment."),
 });
 
 export const deviceRevokeSchema = z.object({

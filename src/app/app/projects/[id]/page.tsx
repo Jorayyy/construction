@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { AssignmentRateFields } from "@/components/assignment-rate-fields";
-import { KioskCreatedLink } from "@/components/kiosk-created-link";
 import { PhotoField } from "@/components/photo-field";
 import { ProjectPhoto } from "@/components/project-photo";
 import { ScheduleFields } from "@/components/schedule-fields";
@@ -18,10 +17,9 @@ import {
   setProjectStatus,
   updateProject,
 } from "@/lib/actions/projects";
-import { createDevice, revokeDevice } from "@/lib/actions/attendance";
 import { requirePageUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { devices, payComponents, projectAssignments, projects, users, workers } from "@/lib/db/schema";
+import { devices, kioskAssignments, payComponents, projectAssignments, projects, users, workers } from "@/lib/db/schema";
 import { formatDate, peso, todayManila } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { CALC_METHOD_LABELS } from "@/lib/validation";
@@ -89,7 +87,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     .limit(1);
   if (!project) notFound();
 
-  const [assignments, components, allActiveWorkers, projectDevices] = await Promise.all([
+  const today = todayManila();
+  const [assignments, components, allActiveWorkers, todayKiosks] = await Promise.all([
     db
       .select({
         id: projectAssignments.id,
@@ -126,14 +125,26 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       .where(and(eq(workers.status, "active"), isNull(workers.deletedAt)))
       .orderBy(asc(workers.workerCode)),
     db
-      .select()
-      .from(devices)
-      .where(eq(devices.projectId, id))
-      .orderBy(desc(devices.createdAt)),
+      .select({
+        id: kioskAssignments.id,
+        label: devices.label,
+        assignedByName: users.fullName,
+        lastSeenAt: devices.lastSeenAt,
+      })
+      .from(kioskAssignments)
+      .innerJoin(devices, eq(devices.id, kioskAssignments.deviceId))
+      .innerJoin(users, eq(users.id, kioskAssignments.assignedBy))
+      .where(
+        and(
+          eq(kioskAssignments.projectId, id),
+          eq(kioskAssignments.workDate, today),
+          isNull(kioskAssignments.unassignedAt),
+          eq(devices.isActive, true),
+        ),
+      )
+      .orderBy(asc(devices.label)),
   ]);
 
-  const today = todayManila();
-  const activeDevice = projectDevices.find((d) => d.isActive);
   const openAssignments = assignments.filter((a) => !a.endDate);
   const endedAssignments = assignments.filter((a) => a.endDate);
   const openWorkerIds = new Set(openAssignments.map((a) => a.workerId));
@@ -595,9 +606,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           </section>
 
           <section aria-labelledby="devices-heading" className="panel">
-            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
               <h2 id="devices-heading" className="font-display text-lg font-semibold">
-                Kiosk
+                Kiosk today
               </h2>
               <span className="flex items-center gap-3">
                 {canManageDevices ? (
@@ -605,90 +616,41 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     Open kiosk page
                   </Link>
                 ) : null}
-                <span className="font-mono text-xs text-ink-soft">
-                  {projectDevices.filter((d) => d.isActive).length} active / {projectDevices.length} total
-                </span>
+                <span className="font-mono text-xs text-ink-soft">{todayKiosks.length} assigned</span>
               </span>
             </div>
-            {projectDevices.length === 0 ? (
+            {todayKiosks.length === 0 ? (
               <p className="px-4 py-4 text-sm text-ink-soft">
-                No kiosk paired yet.{canManageDevices ? "" : " An owner or engineer pairs kiosks."}
+                No kiosk assigned to this project today.{canManageDevices ? "" : " An owner or engineer assigns kiosks."}
               </p>
             ) : (
               <ul className="divide-y divide-line">
-                {projectDevices.map((d) => (
-                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                {todayKiosks.map((kiosk) => (
+                  <li key={kiosk.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                        {d.label}
-                        <span className="status-chip" data-tone={d.isActive ? "ok" : "muted"}>
-                          {d.isActive ? "active" : "revoked"}
+                        {kiosk.label}
+                        <span className="status-chip" data-tone="ok">
+                          assigned
                         </span>
                       </p>
                       <p className="font-mono text-[11px] text-ink-soft">
-                        Created {formatDate(d.createdAt)}
-                        {d.lastSeenAt ? ` · last punch ${formatDate(d.lastSeenAt)}` : " · never used"}
+                        Assigned by {kiosk.assignedByName}
+                        {kiosk.lastSeenAt ? ` · last punch ${formatDate(kiosk.lastSeenAt)}` : " · no punches yet"}
                       </p>
                     </div>
-                    {d.isActive && canManageDevices ? (
-                      <ActionForm
-                        action={revokeDevice}
-                        submitLabel="Revoke"
-                        pendingLabel="Revoking..."
-                        submitClassName="btn btn-danger px-3"
-                        confirmText={`Revoke kiosk "${d.label}"? The tablet will stop accepting punches immediately. After revoking, pair a new kiosk to get a fresh link.`}
-                      >
-                        <input type="hidden" name="deviceId" value={d.id} />
-                      </ActionForm>
-                    ) : null}
                   </li>
                 ))}
               </ul>
             )}
-            {activeDevice ? <KioskCreatedLink projectId={project.id} /> : null}
-            {canManageDevices ? (
-              activeDevice ? (
-                <p className="border-t border-line px-4 py-3 text-xs text-ink-soft">
-                  One active kiosk per project. The link is shown only when created — revoke the current kiosk to
-                  pair a new one and get a fresh link.
-                </p>
-              ) : (
-                <details className="group border-t border-line">
-                  <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 py-2 text-sm font-semibold">
-                    Pair a kiosk
-                    <span className="font-mono text-xs font-normal text-ink-soft group-open:hidden">Open</span>
-                    <span className="hidden font-mono text-xs font-normal text-ink-soft group-open:inline">Close</span>
-                  </summary>
-                  <div className="border-t border-line px-4 py-4">
-                    <ActionForm
-                      action={createDevice}
-                      submitLabel="Create kiosk link"
-                      pendingLabel="Creating..."
-                      className="flex flex-col gap-3"
-                      persistLinkKey={`kiosk-link:${project.id}`}
-                    >
-                      <input type="hidden" name="projectId" value={project.id} />
-                      <div>
-                        <label htmlFor="dev-label" className="field-label">
-                          Device label
-                        </label>
-                        <input
-                          id="dev-label"
-                          name="label"
-                          required
-                          minLength={2}
-                          maxLength={60}
-                          className="field-input"
-                          placeholder="Gate tablet, timekeeper iPad"
-                          autoComplete="off"
-                        />
-                      </div>
-                    </ActionForm>
-                    <p className="mt-2 text-xs text-ink-soft">One kiosk per project. The link is shown once.</p>
-                  </div>
-                </details>
-              )
-            ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3">
+              <p className="text-xs text-ink-soft">Daily assignments expire at midnight.</p>
+              {canManageDevices ? (
+                <Link href="/app/kiosks" className="text-sm font-semibold text-accent-dark underline">
+                  Manage kiosks
+                </Link>
+              ) : null}
+            </div>
           </section>
         </div>
       </div>
