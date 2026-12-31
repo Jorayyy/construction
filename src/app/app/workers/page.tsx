@@ -109,9 +109,9 @@ export default async function WorkersPage({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <GroupModal
-            triggerLabel="Manage groups"
-            title="Group"
-            description="Crews that the Schedule calendar sends to projects. Swapping a worker to another group takes effect from the chosen date; earlier days keep the previous group."
+            triggerLabel="Manage crews"
+            title="Crews"
+            description="Crews that the Schedule calendar sends to projects. Swapping a worker to another crew takes effect from the chosen date; earlier days keep the previous crew."
             autoOpen={openGroups}
             closeHref={openGroups ? "/app/workers" : undefined}
           >
@@ -125,9 +125,9 @@ export default async function WorkersPage({
               ) : null}
               <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                 <div>
-                  <h3 className="text-sm font-semibold">Groups</h3>
+                  <h3 className="text-sm font-semibold">Crews</h3>
                   {groupRows.length === 0 ? (
-                    <p className="mt-2 text-sm text-ink-soft">No groups yet.</p>
+                    <p className="mt-2 text-sm text-ink-soft">No crews yet.</p>
                   ) : (
                     <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
                       {groupRows.map((group) => {
@@ -154,7 +154,7 @@ export default async function WorkersPage({
                                   submitLabel="Delete"
                                   pendingLabel="Deleting..."
                                   submitClassName="btn btn-danger px-3"
-                                  confirmText={`Delete group ${group.name}? Its members return to their project assignments and all its schedule entries are removed.`}
+                                  confirmText={`Delete crew ${group.name}? Its members return to their project assignments and all its schedule entries are removed.`}
                                 >
                                   <input type="hidden" name="groupId" value={group.id} />
                                 </ActionForm>
@@ -171,13 +171,13 @@ export default async function WorkersPage({
                   <div className="flex flex-col gap-5">
                     <ActionForm
                       action={createGroup}
-                      submitLabel="Create group"
+                      submitLabel="Create crew"
                       pendingLabel="Creating..."
                       className="flex flex-col gap-3 rounded-lg border border-line p-4"
                     >
                       <div>
                         <label htmlFor="group-name" className="field-label">
-                          New group name
+                          New crew name
                         </label>
                         <input
                           id="group-name"
@@ -186,7 +186,7 @@ export default async function WorkersPage({
                           minLength={2}
                           maxLength={120}
                           className="field-input"
-                          placeholder="Group 1"
+                          placeholder="Crew 1"
                           autoComplete="off"
                         />
                       </div>
@@ -194,7 +194,7 @@ export default async function WorkersPage({
 
                     <ActionForm
                       action={setWorkerGroup}
-                      submitLabel="Save group"
+                      submitLabel="Save crew"
                       pendingLabel="Saving..."
                       className="flex flex-col gap-3 rounded-lg border border-line p-4"
                     >
@@ -216,10 +216,10 @@ export default async function WorkersPage({
                       </div>
                       <div>
                         <label htmlFor="group-target" className="field-label">
-                          Group
+                          Crew
                         </label>
                         <select id="group-target" name="groupId" className="field-input" defaultValue="">
-                          <option value="">No group</option>
+                          <option value="">No crew</option>
                           {groupRows.map((group) => (
                             <option key={group.id} value={group.id}>
                               {group.name}
@@ -240,7 +240,7 @@ export default async function WorkersPage({
                           className="field-input"
                         />
                         <span className="field-help">
-                          The worker joins the new group from this date. Earlier dates keep the old group.
+                          The worker joins the new crew from this date. Earlier dates keep the old crew.
                         </span>
                       </div>
                     </ActionForm>
@@ -309,7 +309,7 @@ export default async function WorkersPage({
                         {activeSites.length > 0 ? activeSites.join(", ") : "No active site"}
                       </span>
                       <span className="text-sm text-ink-soft">
-                        {workerGroup.get(worker.id) ? `Group: ${workerGroup.get(worker.id)}` : "No group"}
+                        {workerGroup.get(worker.id) ? `Crew: ${workerGroup.get(worker.id)}` : "No crew"}
                       </span>
                     </Link>
                     {canWrite && worker.status === "inactive" ? (

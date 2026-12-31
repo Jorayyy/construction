@@ -45,7 +45,7 @@ export async function createGroup(_prev: ActionResult | null, formData: FormData
     });
 
     revalidateGroups();
-    return { ok: true, message: `Group ${input.name} created.` };
+    return { ok: true, message: `Crew ${input.name} created.` };
   });
 }
 
@@ -61,7 +61,7 @@ export async function deleteGroup(_prev: ActionResult | null, formData: FormData
         .from(groups)
         .where(eq(groups.id, input.groupId))
         .limit(1);
-      if (!group) throw new ActionError("Group not found.");
+      if (!group) throw new ActionError("Crew not found.");
       groupName = group.name;
 
       const removedMembers = await tx
@@ -89,7 +89,7 @@ export async function deleteGroup(_prev: ActionResult | null, formData: FormData
     });
 
     revalidateGroups();
-    return { ok: true, message: `Group ${groupName} deleted.` };
+    return { ok: true, message: `Crew ${groupName} deleted.` };
   });
 }
 
@@ -112,7 +112,7 @@ export async function setWorkerGroup(_prev: ActionResult | null, formData: FormD
           .from(groups)
           .where(eq(groups.id, input.groupId))
           .limit(1);
-        if (!group) throw new ActionError("Group not found.");
+        if (!group) throw new ActionError("Crew not found.");
       }
 
       const overlapping = await tx
@@ -161,7 +161,7 @@ export async function setWorkerGroup(_prev: ActionResult | null, formData: FormD
     });
 
     revalidateGroups();
-    return { ok: true, message: input.groupId ? "Worker group updated." : "Worker removed from group." };
+    return { ok: true, message: input.groupId ? "Worker crew updated." : "Worker removed from crew." };
   });
 }
 
@@ -183,7 +183,7 @@ export async function setGroupSchedule(_prev: ActionResult | null, formData: For
         .from(groups)
         .where(eq(groups.id, input.groupId))
         .limit(1);
-      if (!group) throw new ActionError("Group not found.");
+      if (!group) throw new ActionError("Crew not found.");
 
       const [project] = await tx
         .select({ id: projects.id, code: projects.code, name: projects.name, status: projects.status })
@@ -242,7 +242,7 @@ export async function clearGroupSchedule(_prev: ActionResult | null, formData: F
         .delete(groupSchedules)
         .where(and(eq(groupSchedules.groupId, input.groupId), eq(groupSchedules.workDate, input.workDate)))
         .returning({ id: groupSchedules.id });
-      if (!removed) throw new ActionError("That group is not scheduled on this day.");
+      if (!removed) throw new ActionError("That crew is not scheduled on this day.");
       await appendAudit(tx, {
         actorUserId: actor.id,
         actorRole: actor.role,
@@ -254,6 +254,6 @@ export async function clearGroupSchedule(_prev: ActionResult | null, formData: F
     });
 
     revalidateGroups();
-    return { ok: true, message: "Group removed from that day." };
+    return { ok: true, message: "Crew removed from that day." };
   });
 }

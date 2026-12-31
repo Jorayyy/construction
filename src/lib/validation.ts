@@ -196,22 +196,22 @@ export const assignmentDeleteSchema = z.object({
 });
 
 export const groupCreateSchema = z.object({
-  name: nameField("Group name"),
+  name: nameField("Crew name"),
 });
 
 export const groupDeleteSchema = z.object({
-  groupId: z.uuid("Invalid group."),
+  groupId: z.uuid("Invalid crew."),
 });
 
 export const workerGroupSetSchema = z.object({
   workerId: z.uuid("Pick a worker."),
-  groupId: z.union([z.uuid("Invalid group."), z.literal("")]),
+  groupId: z.union([z.uuid("Invalid crew."), z.literal("")]),
   effectiveDate: dateField("Effective date"),
 });
 
 export const groupScheduleSetSchema = z
   .object({
-    groupId: z.uuid("Pick a group."),
+    groupId: z.uuid("Pick a crew."),
     projectId: z.uuid("Pick a project."),
     startDate: dateField("Start date"),
     endDate: z.union([dateField("End date"), z.literal("")]).transform((v) => (v === "" ? null : v)),
@@ -224,7 +224,7 @@ export const groupScheduleSetSchema = z
   });
 
 export const groupScheduleClearSchema = z.object({
-  groupId: z.uuid("Invalid group."),
+  groupId: z.uuid("Invalid crew."),
   workDate: dateField("Work date"),
 });
 

@@ -88,12 +88,12 @@ export default async function SchedulePage({
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight">Schedule</h1>
           <p className="mt-1 max-w-2xl text-[15px] text-ink-soft">
-            Assign each group to a project per day. Workers in a group follow their group&apos;s scheduled project, and
-            days with no entry mean no project for that group. Ungrouped workers use their project assignments.
+            Assign each crew to a project per day. Workers in a crew follow their crew&apos;s scheduled project, and
+            days with no entry mean no project for that crew. Workers not in a crew use their project assignments.
           </p>
         </div>
         <Link href="/app/workers?groups=1" className="btn">
-          Manage groups
+          Manage crews
         </Link>
       </header>
 
@@ -103,7 +103,7 @@ export default async function SchedulePage({
             <h2 id="schedule-calendar-heading" className="font-display text-xl font-semibold tracking-tight">
               {monthLabel(monthFirst)}
             </h2>
-            <p className="text-sm text-ink-soft">Open a day to schedule, change, or remove a group&apos;s project.</p>
+            <p className="text-sm text-ink-soft">Open a day to schedule, change, or remove a crew&apos;s project.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link href={href({ m: shiftMonth(month, -1) })} className="btn px-3" aria-label="Previous month">
@@ -136,7 +136,7 @@ export default async function SchedulePage({
                 const isToday = dayKey === today;
                 const label = daySchedules.length
                   ? `${formatDate(dayKey)}: ${daySchedules.map((row) => `${row.groupName} on ${row.projectCode}`).join(", ")}`
-                  : `${formatDate(dayKey)}: no groups scheduled`;
+                  : `${formatDate(dayKey)}: no crews scheduled`;
                 return (
                   <Link
                     key={dayKey}
@@ -168,11 +168,11 @@ export default async function SchedulePage({
       {selectedDay ? (
         <DayModal
           title={formatDate(selectedDay)}
-          subtitle="Group schedule for this day"
+          subtitle="Crew schedule for this day"
           closeHref={href({ m: month })}
         >
           {selectedSchedules.length === 0 ? (
-            <p className="text-[15px] text-ink-soft">No groups scheduled on this day.</p>
+            <p className="text-[15px] text-ink-soft">No crews scheduled on this day.</p>
           ) : (
             <ul className="divide-y divide-line rounded-lg border border-line">
               {selectedSchedules.map((row) => (
@@ -203,8 +203,8 @@ export default async function SchedulePage({
           {canEdit ? (
             groupRows.length === 0 ? (
               <p className="mt-4 text-[15px] text-ink-soft">
-                Create groups first on the{" "}
-                <Link href="/app/workers#group" className="font-semibold text-accent-dark underline">
+                Create crews first on the{" "}
+                <Link href="/app/workers?groups=1" className="font-semibold text-accent-dark underline">
                   Workers page
                 </Link>
                 .
@@ -212,18 +212,18 @@ export default async function SchedulePage({
             ) : (
               <ActionForm
                 action={setGroupSchedule}
-                submitLabel="Schedule group"
+                submitLabel="Schedule crew"
                 pendingLabel="Scheduling..."
                 className="mt-4 flex flex-col gap-3 border-t border-line pt-4"
               >
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor="sched-group" className="field-label">
-                      Group
+                      Crew
                     </label>
                     <select id="sched-group" name="groupId" required className="field-input" defaultValue="">
                       <option value="" disabled>
-                        Pick a group
+                        Pick a crew
                       </option>
                       {groupRows.map((group) => (
                         <option key={group.id} value={group.id}>
@@ -266,7 +266,7 @@ export default async function SchedulePage({
                       End date <span className="font-normal">(optional)</span>
                     </label>
                     <input id="sched-end" name="endDate" type="date" className="field-input" />
-                    <span className="field-help">Leave blank to schedule one day. A range overwrites that group&apos;s entries on those days.</span>
+                    <span className="field-help">Leave blank to schedule one day. A range overwrites that crew&apos;s entries on those days.</span>
                   </div>
                 </div>
               </ActionForm>
