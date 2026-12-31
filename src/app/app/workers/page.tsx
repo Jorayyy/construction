@@ -3,6 +3,7 @@ import { and, asc, eq, gte, isNull, lte, or } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { GroupModal } from "@/components/group-modal";
+import { Modal } from "@/components/modal";
 import { createGroup, deleteGroup, setWorkerGroup } from "@/lib/actions/groups";
 import { createWorker, deleteWorker } from "@/lib/actions/workers";
 import { requirePageUser } from "@/lib/auth/session";
@@ -250,14 +251,118 @@ export default async function WorkersPage({
             </div>
           </GroupModal>
           {canWrite ? (
-            <a href="#add-worker" className="btn btn-primary">
-              Add crew member
-            </a>
+            <Modal
+              triggerLabel="Add crew member"
+              title="Add crew member"
+              description="The crew member uses their mobile number and PIN at the site kiosk, and their name and PIN on the payslip page."
+            >
+              <ActionForm action={createWorker} submitLabel="Add crew member" pendingLabel="Adding..." className="flex flex-col gap-4">
+                <div>
+                  <label htmlFor="worker-fullName" className="field-label">
+                    Full name
+                  </label>
+                  <input id="worker-fullName" name="fullName" required className="field-input" autoComplete="off" />
+                </div>
+                <div>
+                  <label htmlFor="worker-phone" className="field-label">
+                    Mobile number
+                  </label>
+                  <input
+                    id="worker-phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    required
+                    className="field-input"
+                    placeholder="09171234567"
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="worker-code" className="field-label">
+                      Crew member code
+                    </label>
+                    <input
+                      id="worker-code"
+                      name="workerCode"
+                      required
+                      className="field-input"
+                      placeholder="W-001"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="worker-pin" className="field-label">
+                      6-digit PIN
+                    </label>
+                    <input
+                      id="worker-pin"
+                      name="pin"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      required
+                      className="field-input font-mono"
+                      placeholder="••••••"
+                      autoComplete="off"
+                    />
+                    <span className="field-help">
+                      The PIN works at the kiosk and on the payslip page. Details can be changed later on the crew member page.
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="worker-trade" className="field-label">
+                    Trade or role <span className="font-normal">(optional)</span>
+                  </label>
+                  <input
+                    id="worker-trade"
+                    name="trade"
+                    className="field-input"
+                    placeholder="Mason, carpenter, helper"
+                    autoComplete="off"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="worker-dateHired" className="field-label">
+                    Date hired <span className="font-normal">(optional)</span>
+                  </label>
+                  <input
+                    id="worker-dateHired"
+                    name="dateHired"
+                    type="date"
+                    defaultValue={todayManila()}
+                    className="field-input"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="worker-baseRate" className="field-label">
+                    Base daily rate
+                  </label>
+                  <input
+                    id="worker-baseRate"
+                    name="baseRate"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    required
+                    className="field-input font-mono"
+                    placeholder="650"
+                  />
+                  <span className="field-help">
+                    Used on the weekly sheet, plus each project&apos;s onsite premium. Project assignments have their own daily rate.
+                  </span>
+                </div>
+              </ActionForm>
+            </Modal>
           ) : null}
         </div>
       </header>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div>
         <section aria-labelledby="roster-heading">
           <h2 id="roster-heading" className="sr-only">
             Crew roster
@@ -331,118 +436,6 @@ export default async function WorkersPage({
             </ul>
           )}
         </section>
-
-        {canWrite ? (
-          <section id="add-worker" aria-labelledby="add-worker-heading" className="panel scroll-mt-4 p-5">
-            <h2 id="add-worker-heading" className="font-display text-xl font-semibold tracking-tight">
-              Add crew member
-            </h2>
-            <p className="mt-1 mb-4 text-sm text-ink-soft">
-              The crew member uses their mobile number and PIN at the site kiosk, and their name and PIN on the payslip page.
-            </p>
-            <ActionForm action={createWorker} submitLabel="Add crew member" pendingLabel="Adding..." className="flex flex-col gap-4">
-              <div>
-                <label htmlFor="worker-fullName" className="field-label">
-                  Full name
-                </label>
-                <input id="worker-fullName" name="fullName" required className="field-input" autoComplete="off" />
-              </div>
-              <div>
-                <label htmlFor="worker-phone" className="field-label">
-                  Mobile number
-                </label>
-                <input
-                  id="worker-phone"
-                  name="phone"
-                  type="tel"
-                  inputMode="tel"
-                  required
-                  className="field-input"
-                  placeholder="09171234567"
-                  autoComplete="off"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="worker-code" className="field-label">
-                    Crew member code
-                  </label>
-                  <input
-                    id="worker-code"
-                    name="workerCode"
-                    required
-                    className="field-input"
-                    placeholder="W-001"
-                    autoComplete="off"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="worker-pin" className="field-label">
-                    6-digit PIN
-                  </label>
-                  <input
-                    id="worker-pin"
-                    name="pin"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="\d{6}"
-                    maxLength={6}
-                    required
-                    className="field-input font-mono"
-                    placeholder="••••••"
-                    autoComplete="off"
-                  />
-                  <span className="field-help">
-                    The PIN works at the kiosk and on the payslip page. Details can be changed later on the crew member page.
-                  </span>
-                </div>
-              </div>
-              <div>
-                <label htmlFor="worker-trade" className="field-label">
-                  Trade or role <span className="font-normal">(optional)</span>
-                </label>
-                <input
-                  id="worker-trade"
-                  name="trade"
-                  className="field-input"
-                  placeholder="Mason, carpenter, helper"
-                  autoComplete="off"
-                />
-              </div>
-              <div>
-                <label htmlFor="worker-dateHired" className="field-label">
-                  Date hired <span className="font-normal">(optional)</span>
-                </label>
-                <input
-                  id="worker-dateHired"
-                  name="dateHired"
-                  type="date"
-                  defaultValue={todayManila()}
-                  className="field-input"
-                />
-              </div>
-              <div>
-                <label htmlFor="worker-baseRate" className="field-label">
-                  Base daily rate
-                </label>
-                <input
-                  id="worker-baseRate"
-                  name="baseRate"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  required
-                  className="field-input font-mono"
-                  placeholder="650"
-                />
-                <span className="field-help">
-                  Used on the weekly sheet, plus each project&apos;s onsite premium. Project assignments have their own daily rate.
-                </span>
-              </div>
-            </ActionForm>
-          </section>
-        ) : null}
       </div>
     </div>
   );

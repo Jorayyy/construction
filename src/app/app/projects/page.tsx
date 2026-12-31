@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { and, asc, count, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { Modal } from "@/components/modal";
 import { ScheduleFields } from "@/components/schedule-fields";
 import { createProject, deleteProject } from "@/lib/actions/projects";
 import { requirePageUser } from "@/lib/auth/session";
@@ -70,89 +71,11 @@ export default async function ProjectsPage({
           </div>
         </div>
         {canWrite ? (
-          <a href="#add-project" className="btn btn-primary">
-            Add project
-          </a>
-        ) : null}
-      </header>
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <section aria-labelledby="project-list-heading">
-          <h2 id="project-list-heading" className="sr-only">
-            Project list
-          </h2>
-          {visibleRows.length === 0 ? (
-            <div className="panel p-5">
-              {rows.length === 0 ? (
-                <>
-                  <p className="font-semibold">No projects yet.</p>
-                  <p className="mt-1 text-[15px] text-ink-soft">
-                    {canWrite
-                      ? "Add the first site with its map pin and geofence radius. Attendance punches are checked against that fence."
-                      : "An owner or engineer adds projects. They will appear here."}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-semibold">No active projects.</p>
-                  <p className="mt-1 text-[15px] text-ink-soft">
-                    Use &ldquo;Show archived&rdquo; above to see archived projects.
-                  </p>
-                </>
-              )}
-            </div>
-          ) : (
-            <ul className="panel divide-y divide-line">
-              {visibleRows.map((project) => (
-                <li
-                  key={project.id}
-                  className="flex flex-col gap-2 px-4 py-3 transition-colors duration-150 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                >
-                  <Link
-                    href={`/app/projects/${project.id}`}
-                    className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5"
-                  >
-                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="font-semibold leading-tight">{project.name}</span>
-                      <span className="font-mono text-xs text-ink-soft">{project.code}</span>
-                      {project.status === "archived" ? (
-                        <span className="text-xs font-medium text-ink-soft">Archived</span>
-                      ) : null}
-                    </span>
-                    <span className="text-sm text-ink-soft">
-                      {project.locationText || "Location not set"} · fence {project.geofenceRadiusM} m
-                    </span>
-                  </Link>
-                  <div className="flex shrink-0 flex-wrap items-center gap-3">
-                    <span className="text-sm text-ink-soft">
-                      {counts.get(project.id) ?? 0} assigned
-                    </span>
-                    {canWrite && project.status === "archived" ? (
-                      <ActionForm
-                        action={deleteProject}
-                        submitLabel="Delete"
-                        pendingLabel="Deleting..."
-                        submitClassName="btn btn-danger px-3"
-                        confirmText={`Delete archived project ${project.code} ${project.name}? It is removed from project lists. Past attendance and payroll records stay intact.`}
-                      >
-                        <input type="hidden" name="projectId" value={project.id} />
-                      </ActionForm>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {canWrite ? (
-          <section id="add-project" aria-labelledby="add-project-heading" className="panel scroll-mt-4 p-5">
-            <h2 id="add-project-heading" className="font-display text-xl font-semibold tracking-tight">
-              Add project
-            </h2>
-            <p className="mt-1 mb-4 text-sm text-ink-soft">
-              The geofence center is the site gate. Radius is in meters.
-            </p>
+          <Modal
+            triggerLabel="Add project"
+            title="Add project"
+            description="The geofence center is the site gate. Radius is in meters."
+          >
             <ActionForm action={createProject} submitLabel="Add project" pendingLabel="Adding..." className="flex flex-col gap-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -251,8 +174,78 @@ export default async function ProjectsPage({
                 hint="Set shift times so payroll can compute late and undertime. Break is unpaid and optional. Each project sets its own schedule."
               />
             </ActionForm>
-          </section>
+          </Modal>
         ) : null}
+      </header>
+
+      <div>
+        <section aria-labelledby="project-list-heading">
+          <h2 id="project-list-heading" className="sr-only">
+            Project list
+          </h2>
+          {visibleRows.length === 0 ? (
+            <div className="panel p-5">
+              {rows.length === 0 ? (
+                <>
+                  <p className="font-semibold">No projects yet.</p>
+                  <p className="mt-1 text-[15px] text-ink-soft">
+                    {canWrite
+                      ? "Add the first site with its map pin and geofence radius. Attendance punches are checked against that fence."
+                      : "An owner or engineer adds projects. They will appear here."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold">No active projects.</p>
+                  <p className="mt-1 text-[15px] text-ink-soft">
+                    Use &ldquo;Show archived&rdquo; above to see archived projects.
+                  </p>
+                </>
+              )}
+            </div>
+          ) : (
+            <ul className="panel divide-y divide-line">
+              {visibleRows.map((project) => (
+                <li
+                  key={project.id}
+                  className="flex flex-col gap-2 px-4 py-3 transition-colors duration-150 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <Link
+                    href={`/app/projects/${project.id}`}
+                    className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5"
+                  >
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="font-semibold leading-tight">{project.name}</span>
+                      <span className="font-mono text-xs text-ink-soft">{project.code}</span>
+                      {project.status === "archived" ? (
+                        <span className="text-xs font-medium text-ink-soft">Archived</span>
+                      ) : null}
+                    </span>
+                    <span className="text-sm text-ink-soft">
+                      {project.locationText || "Location not set"} · fence {project.geofenceRadiusM} m
+                    </span>
+                  </Link>
+                  <div className="flex shrink-0 flex-wrap items-center gap-3">
+                    <span className="text-sm text-ink-soft">
+                      {counts.get(project.id) ?? 0} assigned
+                    </span>
+                    {canWrite && project.status === "archived" ? (
+                      <ActionForm
+                        action={deleteProject}
+                        submitLabel="Delete"
+                        pendingLabel="Deleting..."
+                        submitClassName="btn btn-danger px-3"
+                        confirmText={`Delete archived project ${project.code} ${project.name}? It is removed from project lists. Past attendance and payroll records stay intact.`}
+                      >
+                        <input type="hidden" name="projectId" value={project.id} />
+                      </ActionForm>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );
