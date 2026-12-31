@@ -2,7 +2,7 @@
 
 import NextImage from "next/image";
 import { useId, useRef, useState, type ChangeEvent } from "react";
-import { WORKER_PHOTO_MAX_LENGTH, WORKER_PHOTO_PREFIX } from "@/lib/worker-photo";
+import { PHOTO_MAX_LENGTH, PHOTO_PREFIX } from "@/lib/photo";
 
 async function resizePhoto(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -22,20 +22,22 @@ async function resizePhoto(file: File): Promise<string> {
     if (!ctx) throw new Error("Photo processing is not supported on this device.");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     let dataUrl = canvas.toDataURL("image/jpeg", 0.7);
-    if (dataUrl.length > WORKER_PHOTO_MAX_LENGTH) dataUrl = canvas.toDataURL("image/jpeg", 0.45);
-    if (dataUrl.length > WORKER_PHOTO_MAX_LENGTH) throw new Error("Photo is too large. Try a smaller image.");
-    if (!dataUrl.startsWith(WORKER_PHOTO_PREFIX)) throw new Error("Could not prepare that photo.");
+    if (dataUrl.length > PHOTO_MAX_LENGTH) dataUrl = canvas.toDataURL("image/jpeg", 0.45);
+    if (dataUrl.length > PHOTO_MAX_LENGTH) throw new Error("Photo is too large. Try a smaller image.");
+    if (!dataUrl.startsWith(PHOTO_PREFIX)) throw new Error("Could not prepare that photo.");
     return dataUrl;
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-export function CrewPhotoField({
+export function PhotoField({
   inputId,
+  label,
   initialPhoto = null,
 }: {
   inputId: string;
+  label: string;
   initialPhoto?: string | null;
 }) {
   const [photo, setPhoto] = useState<string | null>(initialPhoto);
@@ -68,14 +70,14 @@ export function CrewPhotoField({
   return (
     <div>
       <label htmlFor={inputId} className="field-label">
-        Crew photo <span className="font-normal">(optional)</span>
+        {label} <span className="font-normal">(optional)</span>
       </label>
       <input type="hidden" name="photo" value={photo ?? ""} />
       <div className="flex items-center gap-3">
         {photo ? (
           <NextImage
             src={photo}
-            alt="Crew photo preview"
+            alt={`${label} preview`}
             width={64}
             height={64}
             unoptimized

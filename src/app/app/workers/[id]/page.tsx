@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { CrewPhoto } from "@/components/crew-photo";
-import { CrewPhotoField } from "@/components/crew-photo-field";
+import { PhotoField } from "@/components/photo-field";
 import { WorkerProjectsField } from "@/components/worker-projects-field";
 import { deleteAssignment } from "@/lib/actions/projects";
 import { deleteWorker, resetWorkerPin, setWorkerStatus, updateWorker } from "@/lib/actions/workers";
@@ -121,7 +121,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
               </p>
               <ActionForm action={updateWorker} submitLabel="Save changes" pendingLabel="Saving..." className="flex flex-col gap-4">
                 <input type="hidden" name="workerId" value={worker.id} />
-                <CrewPhotoField inputId="edit-photo" initialPhoto={worker.photo} />
+                <PhotoField inputId="edit-photo" label="Crew photo" initialPhoto={worker.photo} />
                 <div>
                   <label htmlFor="edit-fullName" className="field-label">
                     Full name

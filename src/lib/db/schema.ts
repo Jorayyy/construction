@@ -90,6 +90,7 @@ export const projects = pgTable(
     locationText: text("location_text"),
     latitude: doublePrecision("latitude").notNull(),
     longitude: doublePrecision("longitude").notNull(),
+    photo: text("photo"),
     geofenceRadiusM: integer("geofence_radius_m").notNull().default(150),
     onsitePremium: numeric("onsite_premium", { precision: 12, scale: 2 }).notNull().default("0"),
     shiftStart: text("shift_start"),
@@ -110,6 +111,7 @@ export const projects = pgTable(
       sql`${t.latitude} BETWEEN -90 AND 90 AND ${t.longitude} BETWEEN -180 AND 180 AND ${t.geofenceRadiusM} BETWEEN 25 AND 5000`,
     ),
     check("projects_onsite_premium_non_negative", sql`${t.onsitePremium} >= 0`),
+    check("projects_photo_size", sql`${t.photo} IS NULL OR length(${t.photo}) <= 200000`),
   ],
 );
 

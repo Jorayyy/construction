@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { AssignmentRateFields } from "@/components/assignment-rate-fields";
 import { KioskCreatedLink } from "@/components/kiosk-created-link";
+import { PhotoField } from "@/components/photo-field";
+import { ProjectPhoto } from "@/components/project-photo";
 import { ScheduleFields } from "@/components/schedule-fields";
 import {
   createAssignment,
@@ -144,15 +146,20 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <Link href="/app/projects" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
           Back to projects
         </Link>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-3xl font-semibold">{project.name}</h1>
-          <span className="status-chip" data-tone={projectActive ? "ok" : "warn"}>
-            {project.status}
-          </span>
+        <div className="mt-1 flex items-start gap-4">
+          <ProjectPhoto photo={project.photo} code={project.code} className="h-20 w-28 rounded-[4px] border" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-3xl font-semibold">{project.name}</h1>
+              <span className="status-chip" data-tone={projectActive ? "ok" : "warn"}>
+                {project.status}
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-xs text-ink-soft">
+              {project.code} · {peso(project.onsitePremium)} onsite/day · {scheduleText(project)}
+            </p>
+          </div>
         </div>
-        <p className="mt-1 font-mono text-xs text-ink-soft">
-          {project.code} · {peso(project.onsitePremium)} onsite/day · {scheduleText(project)}
-        </p>
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -185,6 +192,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 <div className="border-t border-line px-4 py-4">
                   <ActionForm action={updateProject} submitLabel="Save project" pendingLabel="Saving..." className="flex flex-col gap-4">
                     <input type="hidden" name="projectId" value={project.id} />
+                    <PhotoField inputId="p-photo" label="Project photo" initialPhoto={project.photo} />
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <label htmlFor="p-code" className="field-label">

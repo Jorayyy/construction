@@ -3,9 +3,9 @@ import { and, asc, eq, gte, isNull, lte, or } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { CrewPhoto } from "@/components/crew-photo";
-import { CrewPhotoField } from "@/components/crew-photo-field";
 import { GroupModal } from "@/components/group-modal";
 import { Modal } from "@/components/modal";
+import { PhotoField } from "@/components/photo-field";
 import { WorkerProjectsField } from "@/components/worker-projects-field";
 import { createGroup, deleteGroup, setWorkerGroup } from "@/lib/actions/groups";
 import { createWorker, deleteWorker } from "@/lib/actions/workers";
@@ -272,7 +272,7 @@ export default async function WorkersPage({
                   </label>
                   <input id="worker-fullName" name="fullName" required className="field-input" autoComplete="off" />
                 </div>
-                <CrewPhotoField inputId="worker-photo" />
+                <PhotoField inputId="worker-photo" label="Crew photo" />
                 <div>
                   <label htmlFor="worker-phone" className="field-label">
                     Mobile number

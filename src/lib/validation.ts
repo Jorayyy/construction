@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WORKER_PHOTO_MAX_LENGTH, WORKER_PHOTO_PREFIX } from "./worker-photo";
+import { PHOTO_MAX_LENGTH, PHOTO_PREFIX } from "./photo";
 
 export function normalizePhone(raw: string): string {
   let digits = raw.replace(/\D/g, "");
@@ -16,12 +16,12 @@ const phoneField = z
 
 const pinField = z.string().trim().regex(/^\d{6}$/, "PIN must be exactly 6 digits.");
 
-const workerPhotoField = z
+const photoField = z
   .string()
   .trim()
-  .max(WORKER_PHOTO_MAX_LENGTH, "Photo is too large.")
+  .max(PHOTO_MAX_LENGTH, "Photo is too large.")
   .refine(
-    (v) => v === "" || (v.startsWith(WORKER_PHOTO_PREFIX) && /^[A-Za-z0-9+/=]+$/.test(v.slice(WORKER_PHOTO_PREFIX.length))),
+    (v) => v === "" || (v.startsWith(PHOTO_PREFIX) && /^[A-Za-z0-9+/=]+$/.test(v.slice(PHOTO_PREFIX.length))),
     "Photo must be a JPEG image.",
   )
   .optional()
@@ -119,7 +119,7 @@ export const workerCreateSchema = z.object({
   baseRate: numberField("Base daily rate", { min: 0, max: 100000 }),
   trade: optionalText(100),
   dateHired: z.union([dateField("Date hired"), z.literal("")]).transform((v) => (v === "" ? null : v)),
-  photo: workerPhotoField,
+  photo: photoField,
   projectIds: projectIdListField,
 });
 
@@ -138,7 +138,7 @@ export const workerUpdateSchema = z.object({
     .trim()
     .max(30)
     .transform((v) => (v === "" ? null : v)),
-  photo: workerPhotoField,
+  photo: photoField,
   projectIds: projectIdListField,
 });
 
@@ -170,6 +170,7 @@ export const projectCreateSchema = z
     shiftEnd: optionalTime,
     breakStart: optionalTime,
     breakEnd: optionalTime,
+    photo: photoField,
   })
   .superRefine((value, ctx) => scheduleIssues(value, ctx));
 

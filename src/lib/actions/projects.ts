@@ -41,6 +41,7 @@ export async function createProject(_prev: ActionResult | null, formData: FormDa
           locationText: input.locationText,
           latitude: input.latitude,
           longitude: input.longitude,
+          photo: input.photo,
           geofenceRadiusM: input.geofenceRadiusM,
           onsitePremium: input.onsitePremium.toFixed(2),
           shiftStart: input.shiftStart,
@@ -61,6 +62,7 @@ export async function createProject(_prev: ActionResult | null, formData: FormDa
           name: input.name,
           latitude: input.latitude,
           longitude: input.longitude,
+          hasPhoto: Boolean(input.photo),
           geofenceRadiusM: input.geofenceRadiusM,
           onsitePremium: input.onsitePremium.toFixed(2),
           shiftStart: input.shiftStart,
@@ -97,6 +99,7 @@ export async function updateProject(_prev: ActionResult | null, formData: FormDa
         locationText: input.locationText,
         latitude: input.latitude,
         longitude: input.longitude,
+        photo: input.photo,
         geofenceRadiusM: input.geofenceRadiusM,
         onsitePremium: input.onsitePremium.toFixed(2),
         shiftStart: input.shiftStart,
@@ -106,6 +109,12 @@ export async function updateProject(_prev: ActionResult | null, formData: FormDa
       };
       const changes: Record<string, { from: unknown; to: unknown }> = {};
       for (const key of Object.keys(next) as (keyof typeof next)[]) {
+        if (key === "photo") {
+          if (current.photo !== next.photo) {
+            changes.photo = { from: current.photo ? "set" : null, to: next.photo ? "set" : null };
+          }
+          continue;
+        }
         if (current[key] !== next[key]) changes[key] = { from: current[key], to: next[key] };
       }
       if (Object.keys(changes).length === 0) return;

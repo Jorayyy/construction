@@ -180,4 +180,23 @@ describe("validation", () => {
     expect(projectCreateSchema.safeParse({ ...base, latitude: "11.24", longitude: "125.0", geofenceRadiusM: "10" }).success).toBe(false);
     expect(projectCreateSchema.safeParse({ ...base, latitude: "", longitude: "125.0", geofenceRadiusM: "150" }).success).toBe(false);
   });
+
+  it("accepts an optional JPEG project photo", () => {
+    const base = {
+      code: "PRJ-1",
+      name: "Site A",
+      client: "",
+      locationText: "",
+      onsitePremium: "0",
+      latitude: "11.24",
+      longitude: "125.0",
+      geofenceRadiusM: "150",
+    };
+    const ok = projectCreateSchema.safeParse({ ...base, photo: "data:image/jpeg;base64,AAAA" });
+    expect(ok.success).toBe(true);
+    if (ok.success) expect(ok.data.photo).toBe("data:image/jpeg;base64,AAAA");
+
+    expect(projectCreateSchema.safeParse({ ...base, photo: "data:image/png;base64,AAAA" }).success).toBe(false);
+    expect(projectCreateSchema.safeParse(base).success).toBe(true);
+  });
 });

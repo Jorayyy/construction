@@ -3,6 +3,8 @@ import { and, asc, count, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Modal } from "@/components/modal";
+import { PhotoField } from "@/components/photo-field";
+import { ProjectPhoto } from "@/components/project-photo";
 import { ScheduleFields } from "@/components/schedule-fields";
 import { createProject, deleteProject } from "@/lib/actions/projects";
 import { requirePageUser } from "@/lib/auth/session";
@@ -33,6 +35,7 @@ export default async function ProjectsPage({
         locationText: projects.locationText,
         latitude: projects.latitude,
         longitude: projects.longitude,
+        photo: projects.photo,
         geofenceRadiusM: projects.geofenceRadiusM,
         status: projects.status,
       })
@@ -91,6 +94,7 @@ export default async function ProjectsPage({
                   <input id="project-name" name="name" required className="field-input" autoComplete="off" />
                 </div>
               </div>
+              <PhotoField inputId="project-photo" label="Project photo" />
               <div>
                 <label htmlFor="project-client" className="field-label">
                   Client <span className="font-normal">(optional)</span>
@@ -184,7 +188,7 @@ export default async function ProjectsPage({
             Project list
           </h2>
           {visibleRows.length === 0 ? (
-            <div className="panel p-5">
+            <div className="rounded-[4px] border border-line bg-surface p-6">
               {rows.length === 0 ? (
                 <>
                   <p className="font-semibold">No projects yet.</p>
@@ -204,31 +208,38 @@ export default async function ProjectsPage({
               )}
             </div>
           ) : (
-            <ul className="panel divide-y divide-line">
+            <ul className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
               {visibleRows.map((project) => (
                 <li
                   key={project.id}
-                  className="flex flex-col gap-2 px-4 py-3 transition-colors duration-150 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  className="flex flex-col overflow-hidden rounded-[4px] border border-line bg-surface transition-colors duration-150 hover:border-line-strong"
                 >
                   <Link
                     href={`/app/projects/${project.id}`}
-                    className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5"
+                    className="flex flex-1 flex-col focus-visible:outline-offset-[-2px]"
                   >
-                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="font-semibold leading-tight">{project.name}</span>
-                      <span className="font-mono text-xs text-ink-soft">{project.code}</span>
-                      {project.status === "archived" ? (
-                        <span className="text-xs font-medium text-ink-soft">Archived</span>
-                      ) : null}
-                    </span>
-                    <span className="text-sm text-ink-soft">
-                      {project.locationText || "Location not set"} · fence {project.geofenceRadiusM} m
-                    </span>
+                    <ProjectPhoto photo={project.photo} code={project.code} />
+                    <div className="flex flex-1 flex-col p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 truncate font-semibold leading-tight text-ink">{project.name}</p>
+                        {project.status === "archived" ? (
+                          <span className="status-chip" data-tone="muted">
+                            Archived
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 font-mono text-[11px] text-ink-soft">{project.code}</p>
+                      <p className="mt-2 text-sm text-ink-soft">{project.locationText || "Location not set"}</p>
+                      <p className="mt-0.5 font-mono text-[11px] text-ink-soft">
+                        {project.client ? `${project.client} · ` : ""}fence {project.geofenceRadiusM} m
+                      </p>
+                    </div>
                   </Link>
-                  <div className="flex shrink-0 flex-wrap items-center gap-3">
-                    <span className="text-sm text-ink-soft">
-                      {counts.get(project.id) ?? 0} assigned
-                    </span>
+                  <div className="flex items-center justify-between gap-3 border-t border-line bg-paper/50 px-4 py-2">
+                    <p className="text-xs text-ink-soft">
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em]">Crew</span>
+                      <span className="ml-2 font-medium text-ink">{counts.get(project.id) ?? 0} assigned</span>
+                    </p>
                     {canWrite && project.status === "archived" ? (
                       <ActionForm
                         action={deleteProject}
