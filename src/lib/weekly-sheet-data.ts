@@ -125,6 +125,7 @@ export async function loadWeeklySheet(rawWeekStart: string): Promise<WeeklySheet
         and(
           lte(projectAssignments.startDate, weekEnd),
           or(isNull(projectAssignments.endDate), gte(projectAssignments.endDate, weekStart)),
+          isNull(projectAssignments.deletedAt),
         ),
       ),
     db

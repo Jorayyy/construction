@@ -32,6 +32,7 @@ import {
 
 function revalidateAttendance(projectId?: string) {
   revalidatePath("/app/attendance");
+  revalidatePath("/app/payroll/weekly");
   revalidatePath("/app");
   if (projectId) revalidatePath(`/app/projects/${projectId}`);
 }
