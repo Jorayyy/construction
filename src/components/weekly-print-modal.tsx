@@ -124,7 +124,21 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
           </div>
 
           <div className="mt-4 overflow-x-auto print:overflow-visible">
-            <table className="sheet-table">
+            <table className="sheet-table sheet-table-fixed">
+              <colgroup>
+                <col style={{ width: "3%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "18%" }} />
+                <col style={{ width: "5%" }} />
+                <col style={{ width: "9%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "5%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "4%" }} />
+                <col style={{ width: "9%" }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th>#</th>
@@ -145,11 +159,11 @@ export function WeeklyPrintModal({ weekLabel, rows: baseRows }: { weekLabel: str
                 {rows.map((row, index) => (
                   <tr key={row.workerId}>
                     <td className="num">{index + 1}</td>
-                    <td>
+                    <td className="wrap">
                       <span className="font-semibold">{row.workerName}</span>
                       <span className="block font-mono text-[10px] text-ink-soft">{row.workerCode}</span>
                     </td>
-                    <td>
+                    <td className="wrap">
                       {row.projects.map((project) => (
                         <span key={project.code} className="block">
                           {project.name}
