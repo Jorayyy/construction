@@ -348,15 +348,10 @@ export default async function WeeklyPayrollSheetPage({
 
       <div className="panel flex flex-wrap items-end justify-between gap-4 p-4 print:hidden">
         <div className="flex flex-wrap items-end gap-3">
-          <form method="get" action="/app/payroll/weekly" className="flex flex-wrap items-end gap-3">
-            <div>
-              <span className="field-label">Week starting (Sunday)</span>
-              <WeekPicker weekStart={data.weekStart} label={weekLabel(data.weekStart)} />
-            </div>
-            <button type="submit" className="btn btn-ink">
-              Generate preview
-            </button>
-          </form>
+          <div>
+            <span className="field-label">Week starting (Sunday)</span>
+            <WeekPicker weekStart={data.weekStart} label={weekLabel(data.weekStart)} />
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/app/payroll/weekly?start=${addDays(data.weekStart, -7)}`}
