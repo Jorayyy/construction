@@ -6,11 +6,13 @@ export function Modal({
   triggerLabel,
   title,
   description,
+  triggerClassName = "btn btn-primary",
   children,
 }: {
   triggerLabel: string;
   title: string;
   description?: string;
+  triggerClassName?: string;
   children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -18,7 +20,7 @@ export function Modal({
 
   return (
     <>
-      <button type="button" className="btn btn-primary" onClick={() => dialogRef.current?.showModal()}>
+      <button type="button" className={triggerClassName} onClick={() => dialogRef.current?.showModal()}>
         {triggerLabel}
       </button>
       <dialog

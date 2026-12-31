@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { CrewPhoto } from "@/components/crew-photo";
+import { Modal } from "@/components/modal";
+import { NewPinField } from "@/components/new-pin-field";
 import { PhotoField } from "@/components/photo-field";
 import { WorkerProjectsField } from "@/components/worker-projects-field";
 import { deleteAssignment } from "@/lib/actions/projects";
@@ -90,9 +92,136 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/app/workers" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
-          Back to crew
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link href="/app/workers" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-dark underline">
+            Back to crew
+          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Modal
+              triggerLabel="Project assignments"
+              title="Project assignments"
+              description="Open assignments are the crew member's current projects until ended."
+              triggerClassName="btn"
+            >
+              <div className="flex flex-col gap-5">
+                {openAssignments.length === 0 ? (
+                  <p className="text-[15px] text-ink-soft">
+                    No open assignment. Add one from the{" "}
+                    <Link href="/app/projects" className="font-semibold text-accent-dark underline">
+                      project page
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-line rounded-[4px] border border-line">
+                    {openAssignments.map((a) => (
+                      <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3">
+                        <div>
+                          <p className="flex flex-wrap items-center gap-2">
+                            <Link href={`/app/projects/${a.projectId}`} className="font-semibold text-accent-dark underline">
+                              {a.projectName}
+                            </Link>
+                            <span className="status-chip" data-tone="ok">
+                              Active now
+                            </span>
+                          </p>
+                          <p className="font-mono text-xs text-ink-soft">
+                            {a.projectCode} · since {formatDate(a.startDate)}
+                          </p>
+                        </div>
+                        <p className="font-mono text-sm font-medium">{peso(a.dailyRate)} / day</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {closedAssignments.length > 0 ? (
+                  <div>
+                    <h3 className="font-display text-lg font-semibold">Ended assignments</h3>
+                    <ul className="mt-2 divide-y divide-line rounded-[4px] border border-line">
+                      {closedAssignments.map((a) => (
+                        <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3">
+                          <div>
+                            <Link href={`/app/projects/${a.projectId}`} className="font-semibold text-accent-dark underline">
+                              {a.projectName}
+                            </Link>
+                            <p className="font-mono text-xs text-ink-soft">
+                              {formatDate(a.startDate)} to {a.endDate ? formatDate(a.endDate) : ""}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-mono text-sm text-ink-soft">{peso(a.dailyRate)} / day</p>
+                            {canAssign ? (
+                              <ActionForm
+                                action={deleteAssignment}
+                                submitLabel="Delete"
+                                pendingLabel="Deleting..."
+                                submitClassName="btn btn-danger px-3"
+                                confirmText={`Delete this ended assignment for ${a.projectName}?`}
+                              >
+                                <input type="hidden" name="assignmentId" value={a.id} />
+                              </ActionForm>
+                            ) : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </Modal>
+
+            {canWrite ? (
+              <Modal
+                triggerLabel="PIN and access"
+                title="PIN and access"
+                description="Reset the PIN for kiosk punches and attendance and payslip lookup, or change crew access."
+                triggerClassName="btn"
+              >
+                <ActionForm
+                  action={resetWorkerPin}
+                  submitLabel="Reset PIN"
+                  pendingLabel="Resetting..."
+                  className="flex flex-col gap-4"
+                >
+                  <input type="hidden" name="workerId" value={worker.id} />
+                  <NewPinField />
+                </ActionForm>
+
+                <div className="mt-6 border-t border-line pt-4">
+                  <ActionForm
+                    action={setWorkerStatus}
+                    submitLabel={worker.status === "active" ? "Deactivate crew member" : "Reactivate crew member"}
+                    pendingLabel="Updating..."
+                    confirmText={
+                      worker.status === "active"
+                        ? "Deactivate this crew member? They cannot punch, view payslips, or be assigned to projects."
+                        : undefined
+                    }
+                    submitClassName={worker.status === "active" ? "btn btn-danger" : "btn btn-ink"}
+                  >
+                    <input type="hidden" name="workerId" value={worker.id} />
+                    <input type="hidden" name="status" value={worker.status === "active" ? "inactive" : "active"} />
+                  </ActionForm>
+                  <div className="mt-4 border-t border-line pt-4">
+                    <ActionForm
+                      action={deleteWorker}
+                      submitLabel="Delete crew member"
+                      pendingLabel="Deleting..."
+                      submitClassName="btn btn-danger"
+                      confirmText="Delete this inactive crew member? They are removed from the roster while attendance and payroll history stay intact."
+                    >
+                      <input type="hidden" name="workerId" value={worker.id} />
+                    </ActionForm>
+                    <p className="mt-2 text-sm text-ink-soft">
+                      Deactivate a crew member first, then delete. Deleting removes them from the roster while keeping records.
+                    </p>
+                  </div>
+                </div>
+              </Modal>
+            ) : null}
+          </div>
+        </div>
         <div className="mt-1 flex items-start gap-4">
           <CrewPhoto name={worker.fullName} photo={worker.photo} className="size-20" />
           <div className="min-w-0">
@@ -109,8 +238,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
         </div>
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6">
           {canWrite ? (
             <section aria-labelledby="profile-heading" className="panel p-5">
               <h2 id="profile-heading" className="font-display text-xl font-semibold">
@@ -247,146 +375,7 @@ export default async function WorkerDetailPage({ params }: { params: Promise<{ i
             </section>
           )}
 
-          {canWrite ? (
-            <section aria-labelledby="pin-heading" className="panel p-5">
-              <h2 id="pin-heading" className="font-display text-xl font-semibold">
-                PIN and access
-              </h2>
-              <p className="mt-1 mb-4 text-sm text-ink-soft">
-                Resetting the PIN changes it for kiosk punches and attendance and payslip lookup.
-              </p>
-              <ActionForm action={resetWorkerPin} submitLabel="Reset PIN" pendingLabel="Resetting..." className="flex flex-col gap-4">
-                <input type="hidden" name="workerId" value={worker.id} />
-                <div>
-                  <label htmlFor="new-pin" className="field-label">
-                    New 6-digit PIN
-                  </label>
-                  <input
-                    id="new-pin"
-                    name="pin"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="\d{6}"
-                    maxLength={6}
-                    required
-                    className="field-input font-mono"
-                    placeholder="••••••"
-                    autoComplete="off"
-                  />
-                </div>
-              </ActionForm>
-
-              <div className="mt-6 border-t border-line pt-4">
-                <ActionForm
-                  action={setWorkerStatus}
-                  submitLabel={worker.status === "active" ? "Deactivate crew member" : "Reactivate crew member"}
-                  pendingLabel="Updating..."
-                  confirmText={
-                    worker.status === "active"
-                      ? "Deactivate this crew member? They cannot punch, view payslips, or be assigned to projects."
-                      : undefined
-                  }
-                  submitClassName={worker.status === "active" ? "btn btn-danger" : "btn btn-ink"}
-                >
-                  <input type="hidden" name="workerId" value={worker.id} />
-                  <input type="hidden" name="status" value={worker.status === "active" ? "inactive" : "active"} />
-                </ActionForm>
-                <div className="mt-4 border-t border-line pt-4">
-                  <ActionForm
-                    action={deleteWorker}
-                    submitLabel="Delete crew member"
-                    pendingLabel="Deleting..."
-                    submitClassName="btn btn-danger"
-                    confirmText="Delete this inactive crew member? They are removed from the roster while attendance and payroll history stay intact."
-                  >
-                    <input type="hidden" name="workerId" value={worker.id} />
-                  </ActionForm>
-                  <p className="mt-2 text-sm text-ink-soft">
-                    Deactivate a crew member first, then delete. Deleting removes them from the roster while keeping records.
-                  </p>
-                </div>
-              </div>
-            </section>
-          ) : null}
         </div>
-
-        <section aria-labelledby="assignments-heading" className="flex flex-col gap-6">
-          <div className="panel">
-            <div className="border-b border-line px-4 py-3">
-              <h2 id="assignments-heading" className="font-display text-xl font-semibold">
-                Project assignments
-              </h2>
-              <p className="mt-1 text-sm text-ink-soft">Open assignments are the crew member&apos;s current projects until ended.</p>
-            </div>
-            {openAssignments.length === 0 ? (
-              <p className="px-4 py-5 text-[15px] text-ink-soft">
-                No open assignment. Add one from the{" "}
-                <Link href="/app/projects" className="font-semibold text-accent-dark underline">
-                  project page
-                </Link>
-                .
-              </p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {openAssignments.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                    <div>
-                      <p className="flex flex-wrap items-center gap-2">
-                        <Link href={`/app/projects/${a.projectId}`} className="font-semibold text-accent-dark underline">
-                          {a.projectName}
-                        </Link>
-                        <span className="status-chip" data-tone="ok">
-                          Active now
-                        </span>
-                      </p>
-                      <p className="font-mono text-xs text-ink-soft">
-                        {a.projectCode} · since {formatDate(a.startDate)}
-                      </p>
-                    </div>
-                    <p className="font-mono text-sm font-medium">{peso(a.dailyRate)} / day</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {closedAssignments.length > 0 ? (
-            <div className="panel">
-              <div className="border-b border-line px-4 py-3">
-                <h3 className="font-display text-lg font-semibold">Ended assignments</h3>
-              </div>
-              <ul className="divide-y divide-line">
-                {closedAssignments.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                    <div>
-                      <Link href={`/app/projects/${a.projectId}`} className="font-semibold text-accent-dark underline">
-                        {a.projectName}
-                      </Link>
-                      <p className="font-mono text-xs text-ink-soft">
-                        {formatDate(a.startDate)} to {a.endDate ? formatDate(a.endDate) : ""}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-mono text-sm text-ink-soft">{peso(a.dailyRate)} / day</p>
-                      {canAssign ? (
-                        <ActionForm
-                          action={deleteAssignment}
-                          submitLabel="Delete"
-                          pendingLabel="Deleting..."
-                          submitClassName="btn btn-danger px-3"
-                          confirmText={`Delete this ended assignment for ${a.projectName}?`}
-                        >
-                          <input type="hidden" name="assignmentId" value={a.id} />
-                        </ActionForm>
-                      ) : null}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </section>
-      </div>
     </div>
   );
 }
