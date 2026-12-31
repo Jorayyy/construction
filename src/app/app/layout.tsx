@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { NavLinks, type NavItem } from "@/components/nav-links";
 import { logoutAction } from "@/lib/actions/auth";
 import { requirePageUser } from "@/lib/auth/session";
@@ -27,12 +28,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-dvh md:flex print:block">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface md:flex print:hidden">
         <div className="flex items-center gap-3 border-b border-line px-4 py-4">
-          <span
-            aria-hidden="true"
-            className="flex size-9 shrink-0 items-center justify-center rounded-[4px] bg-ink font-mono text-[11px] font-semibold tracking-[0.08em] text-accent"
-          >
-            CM
-          </span>
+          <Image
+            src="/873e47cd-f21f-4a6d-b63d-39d658bd140a.jpg"
+            alt=""
+            width={44}
+            height={44}
+            priority
+            unoptimized
+            className="shrink-0 rounded-lg"
+          />
           <p className="font-display text-[14px] font-semibold leading-tight text-ink">
             <span className="block">Cebu Megastress</span>
             <span className="block text-ink-soft">Post-Tensioning, Inc.</span>

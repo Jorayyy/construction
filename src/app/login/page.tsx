@@ -13,9 +13,9 @@ export default async function LoginPage() {
   if (user) redirect(homeFor(user.role));
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-paper px-5 py-10">
-      <div className="w-full max-w-[26rem]">
-        <header className="mb-6 flex items-center justify-center gap-3">
+    <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-10">
+      <div className="w-full max-w-[27rem]">
+        <header className="flex items-center gap-3 border-b border-line pb-4">
           <Image
             src="/873e47cd-f21f-4a6d-b63d-39d658bd140a.jpg"
             alt=""
@@ -23,32 +23,43 @@ export default async function LoginPage() {
             height={44}
             priority
             unoptimized
-            className="rounded-lg"
+            className="shrink-0 rounded-lg"
           />
-          <p className="font-display text-base font-semibold leading-tight text-danger">
-            Cebu Megastress
-            <span className="block text-xs font-normal">Post-Tensioning, Inc.</span>
+          <p className="font-display text-[14px] font-semibold leading-tight text-ink">
+            <span className="block">Cebu Megastress</span>
+            <span className="block text-ink-soft">Post-Tensioning, Inc.</span>
           </p>
         </header>
 
-        <section aria-labelledby="sign-in-heading" className="panel p-6 sm:p-7">
-          <h1 id="sign-in-heading" className="font-display text-2xl font-semibold tracking-tight">
-            Staff sign in
-          </h1>
-          <p className="mt-1 mb-5 text-sm text-ink-soft">Use your work email and password.</p>
-          <StaffLoginForm />
-          <p className="mt-5 border-t border-line pt-4 text-sm text-ink-soft">
-            Crew member?{" "}
-            <Link
-              href="/payslips"
-              className="font-semibold text-accent-dark underline decoration-1 underline-offset-2 hover:no-underline"
-            >
-              Open your payslips with your name and PIN
-            </Link>
+        <section
+          aria-labelledby="sign-in-heading"
+          className="mt-5 overflow-hidden rounded-[4px] border border-line bg-surface"
+        >
+          <div className="border-b border-line px-5 py-5">
+            <h1 id="sign-in-heading" className="font-display text-2xl font-semibold tracking-tight">
+              Staff sign in
+            </h1>
+            <p className="mt-1 text-sm text-ink-soft">Use your work email and password.</p>
+          </div>
+          <div className="p-5">
+            <StaffLoginForm />
+          </div>
+          <p className="border-t border-line bg-paper/70 px-5 py-3 text-xs text-ink-soft">
+            Every staff sign-in is recorded in the ledger.
           </p>
         </section>
 
-        <p className="mt-5 text-center text-xs text-ink-soft">Every staff sign-in is recorded in the ledger.</p>
+        <div className="mt-4 rounded-[4px] border border-line bg-surface p-4">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
+            Crew payslips
+          </p>
+          <Link
+            href="/payslips"
+            className="mt-1 inline-flex text-sm font-semibold text-ink underline decoration-accent-dark decoration-2 underline-offset-4 hover:decoration-ink"
+          >
+            Open your payslips with your name and PIN
+          </Link>
+        </div>
       </div>
     </main>
   );
